@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState, type KeyboardEvent } from "react";
+import { Loader2, Search } from "lucide-react";
 import { atualizarCliente, criarCliente } from "./actions";
 import { AreaTexto, Aviso, Botao, Campo, Entrada, Selecao } from "@/components/ui";
 import { formatarCnpj } from "@/lib/formato";
@@ -8,8 +9,57 @@ import { REGIMES, type Cliente, type Perfil } from "@/lib/tipos";
 
 export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equipe: Pick<Perfil, "id" | "nome">[] }) {
   const [resultado, acao, salvando] = useActionState(cliente ? atualizarCliente : criarCliente, null);
+  const form = useRef<HTMLFormElement>(null);
+  const [consulta, setConsulta] = useState<{ estado: "carregando" | "ok" | "erro"; texto: string; cnpj?: string } | null>(null);
+
+  async function consultarCnpj() {
+    const f = form.current;
+    if (!f) return;
+    const cnpj = (f.elements.namedItem("cnpj") as HTMLInputElement).value.replace(/\D/g, "");
+    if (cnpj.length !== 14) {
+      setConsulta({ estado: "erro", texto: "Digite os 14 números do CNPJ para consultar." });
+      return;
+    }
+    setConsulta({ estado: "carregando", texto: "Consultando a Receita Federal pela BrasilAPI..." });
+    try {
+      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+      if (!r.ok) throw new Error(r.status === 404 ? "CNPJ não encontrado na Receita Federal." : "A consulta não respondeu. Tente de novo em instantes.");
+      const d = await r.json();
+      const definir = (nome: string, valor: string | null | undefined, soSeVazio = false) => {
+        const el = f.elements.namedItem(nome) as HTMLInputElement | HTMLSelectElement | null;
+        if (!el || !valor) return;
+        if (soSeVazio && el.value) return;
+        el.value = valor;
+      };
+      (f.elements.namedItem("cnpj") as HTMLInputElement).value = formatarCnpj(cnpj);
+      definir("razao_social", d.razao_social);
+      definir("nome_fantasia", titulo(d.nome_fantasia));
+      definir("municipio", titulo(d.municipio));
+      definir("uf", d.uf);
+      definir("email", d.email?.toLowerCase(), true);
+      definir("telefone", d.ddd_telefone_1, true);
+      const regime = d.opcao_pelo_mei ? "MEI" : d.opcao_pelo_simples ? "Simples Nacional" : null;
+      definir("regime", regime);
+      const avisos = [
+        `Situação na Receita: ${d.descricao_situacao_cadastral ?? "não informada"}`,
+        regime ? `regime: ${regime}` : "não optante do Simples: confira o regime",
+        "a inscrição estadual não vem nessa consulta",
+      ];
+      setConsulta({ estado: "ok", texto: avisos.join(" · "), cnpj });
+    } catch (e) {
+      setConsulta({ estado: "erro", texto: e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Não foi possível consultar agora. Tente de novo." });
+    }
+  }
+
+  function aoTeclar(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      consultarCnpj();
+    }
+  }
+
   return (
-    <form action={acao} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <form ref={form} action={acao} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {resultado && resultado !== "ok" && (
         <div className="sm:col-span-2 lg:col-span-3">
           <Aviso>{resultado}</Aviso>
@@ -20,6 +70,34 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
           <Aviso tipo="ok">Dados salvos.</Aviso>
         </div>
       )}
+      {consulta && (
+        <div
+          className={`sm:col-span-2 lg:col-span-3 rounded-lg border px-4 py-3 text-sm ${
+            consulta.estado === "erro"
+              ? "border-red-200 bg-red-50 text-red-800"
+              : consulta.estado === "ok"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-marca-100 bg-marca-50 text-marca-900"
+          }`}
+        >
+          {consulta.estado === "ok" && <strong>Dados carregados da Receita Federal. </strong>}
+          {consulta.texto}
+          {consulta.estado !== "erro" && (
+            <span className="mt-1 block text-xs opacity-80">
+              Fonte: dados públicos do CNPJ (Receita Federal) consultados pela{" "}
+              <a
+                href={consulta.cnpj ? `https://brasilapi.com.br/api/cnpj/v1/${consulta.cnpj}` : "https://brasilapi.com.br"}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                BrasilAPI
+              </a>
+              . Confira antes de salvar.
+            </span>
+          )}
+        </div>
+      )}
       {cliente && <input type="hidden" name="id" value={cliente.id} />}
       <Campo rotulo="Razão social">
         <Entrada name="razao_social" defaultValue={cliente?.razao_social} required />
@@ -28,7 +106,20 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
         <Entrada name="nome_fantasia" defaultValue={cliente?.nome_fantasia ?? ""} />
       </Campo>
       <Campo rotulo="CNPJ">
-        <Entrada name="cnpj" defaultValue={cliente ? formatarCnpj(cliente.cnpj) : ""} required placeholder="00.000.000/0000-00" />
+        <div className="flex gap-2">
+          <Entrada
+            name="cnpj"
+            defaultValue={cliente ? formatarCnpj(cliente.cnpj) : ""}
+            required
+            placeholder="00.000.000/0000-00"
+            onKeyDown={aoTeclar}
+            className="min-w-0 flex-1"
+          />
+          <Botao type="button" variante="secundario" onClick={consultarCnpj} disabled={consulta?.estado === "carregando"} title="Buscar dados na Receita Federal">
+            {consulta?.estado === "carregando" ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+            <span className="sr-only sm:not-sr-only">Consultar</span>
+          </Botao>
+        </div>
       </Campo>
       <Campo rotulo="Regime tributário">
         <Selecao name="regime" defaultValue={cliente?.regime ?? "Simples Nacional"}>
@@ -84,4 +175,14 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
       </div>
     </form>
   );
+}
+
+function titulo(texto?: string | null) {
+  if (!texto) return texto;
+  const minusculas = new Set(["de", "da", "do", "das", "dos", "e"]);
+  return texto
+    .toLowerCase()
+    .split(" ")
+    .map((p, i) => (i > 0 && minusculas.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(" ");
 }
