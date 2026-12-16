@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cnpjValido, soDigitos } from "@/lib/formato";
-import { exigirEquipe } from "@/lib/sessao";
+import { exigirEquipe, exigirGestor } from "@/lib/sessao";
 import { REGIMES, type Regime } from "@/lib/tipos";
 
 function texto(formData: FormData, campo: string) {
@@ -77,4 +77,23 @@ export async function salvarObrigacoesCliente(formData: FormData) {
   const { error } = await supabase.from("cliente_obrigacoes").upsert(linhas);
   revalidatePath(`/app/clientes/${clienteId}`);
   redirect(`/app/clientes/${clienteId}?aba=obrigacoes&${error ? "erro=Não foi possível salvar." : "ok=Obrigações do cliente salvas."}`);
+}
+
+// Exclui o cliente de vez (só gestor/sócio). O banco apaga em cascata tarefas,
+// documentos, atendimentos e obrigações do cliente; aqui removemos também os PDFs do Storage.
+export async function excluirCliente(formData: FormData) {
+  const { supabase } = await exigirGestor();
+  const id = String(formData.get("id") ?? "");
+  if (formData.get("confirmo") !== "on") {
+    redirect(`/app/clientes/${id}?aba=cadastro&erro=${encodeURIComponent("Marque a confirmação para excluir.")}`);
+  }
+  const { data: docs } = await supabase.from("documentos").select("caminho").eq("cliente_id", id);
+  const { data: apagado, error } = await supabase.from("clientes").delete().eq("id", id).select("razao_social").maybeSingle();
+  if (error || !apagado) {
+    redirect(`/app/clientes/${id}?aba=cadastro&erro=${encodeURIComponent("Não foi possível excluir o cliente.")}`);
+  }
+  const caminhos = (docs ?? []).map((d) => d.caminho as string);
+  for (let i = 0; i < caminhos.length; i += 100) await supabase.storage.from("documentos").remove(caminhos.slice(i, i + 100));
+  revalidatePath("/app", "layout");
+  redirect(`/app/clientes?ok=${encodeURIComponent(`Cliente ${apagado.razao_social} excluído.`)}`);
 }

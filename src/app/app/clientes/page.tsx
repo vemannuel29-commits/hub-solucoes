@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
-import { Cartao, Celula, Entrada, Etiqueta, Tabela, Titulo, estiloBotaoLink } from "@/components/ui";
+import { Aviso, Cartao, Celula, Entrada, Etiqueta, Tabela, Titulo, estiloBotaoLink } from "@/components/ui";
 import { formatarCnpj, formatarData, hojeIso, somarDias, soDigitos } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
 import type { Cliente, Perfil } from "@/lib/tipos";
 
-export default async function Clientes({ searchParams }: { searchParams: Promise<{ busca?: string; inativos?: string }> }) {
-  const { busca, inativos } = await searchParams;
+export default async function Clientes({ searchParams }: { searchParams: Promise<{ busca?: string; inativos?: string; ok?: string }> }) {
+  const { busca, inativos, ok } = await searchParams;
   const { supabase } = await exigirEquipe();
 
   let consulta = supabase.from("clientes").select("*").order("razao_social");
@@ -36,6 +36,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
       >
         Clientes
       </Titulo>
+      {ok && <Aviso tipo="ok">{ok}</Aviso>}
       <Cartao semEspaco>
         <form className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
           <div className="relative">

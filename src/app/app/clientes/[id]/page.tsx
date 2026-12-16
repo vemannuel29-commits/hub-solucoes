@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { salvarObrigacoesCliente } from "../actions";
+import { excluirCliente, salvarObrigacoesCliente } from "../actions";
 import { FormularioCliente } from "../formulario";
 import { EnvioDocumento } from "@/components/envio-documento";
 import { ListaDocumentos } from "@/components/lista-documentos";
@@ -8,7 +8,7 @@ import { ListaSolicitacoes } from "@/components/lista-solicitacoes";
 import { StatusTarefa } from "@/components/status-tarefa";
 import { Aviso, Botao, Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCnpj, formatarData } from "@/lib/formato";
-import { exigirEquipe } from "@/lib/sessao";
+import { ehGestor, exigirEquipe } from "@/lib/sessao";
 import { NOME_DEPARTAMENTO, type Cliente, type Documento, type Obrigacao, type Perfil, type Solicitacao, type Tarefa } from "@/lib/tipos";
 
 const ABAS = [
@@ -28,7 +28,8 @@ export default async function DetalheCliente({
   const { id } = await params;
   const { aba: abaParam, ok, erro } = await searchParams;
   const aba = ABAS.some(([v]) => v === abaParam) ? abaParam! : "resumo";
-  const { supabase } = await exigirEquipe();
+  const { supabase, perfil } = await exigirEquipe();
+  const gestor = ehGestor(perfil);
 
   const [{ data: cliente }, { data: equipe }, { data: tarefas }, { data: documentos }, { data: solicitacoes }, { data: usuarios }] =
     await Promise.all([
@@ -39,9 +40,12 @@ export default async function DetalheCliente({
       supabase.from("solicitacoes").select("*").eq("cliente_id", id).order("criado_em", { ascending: false }).limit(30),
       supabase.from("cliente_usuarios").select("perfis(nome, email)").eq("cliente_id", id),
     ]);
-  const [{ data: obrigacoes }, { data: config }] = await Promise.all([
+  const [{ data: obrigacoes }, { data: config }, { count: totTarefas }, { count: totDocs }, { count: totAtend }] = await Promise.all([
     supabase.from("obrigacoes").select("*").eq("ativo", true).order("departamento").order("nome"),
     supabase.from("cliente_obrigacoes").select("obrigacao_id, ativo, responsavel_id").eq("cliente_id", id),
+    supabase.from("tarefas").select("id", { count: "exact", head: true }).eq("cliente_id", id),
+    supabase.from("documentos").select("id", { count: "exact", head: true }).eq("cliente_id", id),
+    supabase.from("solicitacoes").select("id", { count: "exact", head: true }).eq("cliente_id", id),
   ]);
   const configPor = new Map(
     ((config ?? []) as { obrigacao_id: string; ativo: boolean; responsavel_id: string | null }[]).map((c) => [c.obrigacao_id, c]),
@@ -177,6 +181,29 @@ export default async function DetalheCliente({
             </ul>
           )}
         </Cartao>
+
+        {gestor && (
+          <Cartao titulo="Excluir cliente" className="border-red-200 xl:col-span-3">
+            <form action={excluirCliente} className="flex flex-col gap-3 text-sm text-slate-600">
+              <input type="hidden" name="id" value={cliente.id} />
+              <p>
+                A exclusão é <strong>definitiva</strong> e apaga junto: {totTarefas ?? 0} tarefa(s), {totDocs ?? 0} arquivo(s) e {totAtend ?? 0} atendimento(s) deste cliente.
+              </p>
+              <p>
+                Se o cliente apenas saiu do escritório, prefira <strong>inativar</strong>: desmarque &quot;Cliente ativo&quot; acima e salve. Ele some das listas e do calendário, mas o histórico fica guardado.
+              </p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="confirmo" required className="h-4 w-4 accent-red-600" />
+                Entendo que não dá para desfazer e quero excluir {cliente.nome_fantasia || cliente.razao_social}.
+              </label>
+              <div>
+                <Botao type="submit" variante="perigo">
+                  Excluir cliente
+                </Botao>
+              </div>
+            </form>
+          </Cartao>
+        )}
       </div>
       )}
     </>
