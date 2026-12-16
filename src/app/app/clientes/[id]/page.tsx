@@ -8,7 +8,7 @@ import { ListaSolicitacoes } from "@/components/lista-solicitacoes";
 import { StatusTarefa } from "@/components/status-tarefa";
 import { Aviso, Botao, Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCnpj, formatarData } from "@/lib/formato";
-import { ehGestor, exigirEquipe } from "@/lib/sessao";
+import { exigirEquipe } from "@/lib/sessao";
 import { NOME_DEPARTAMENTO, type Cliente, type Documento, type Obrigacao, type Perfil, type Solicitacao, type Tarefa } from "@/lib/tipos";
 
 const ABAS = [
@@ -29,7 +29,7 @@ export default async function DetalheCliente({
   const { aba: abaParam, ok, erro } = await searchParams;
   const aba = ABAS.some(([v]) => v === abaParam) ? abaParam! : "resumo";
   const { supabase, perfil } = await exigirEquipe();
-  const gestor = ehGestor(perfil);
+  const socio = perfil.papel === "socio";
 
   const [{ data: cliente }, { data: equipe }, { data: tarefas }, { data: documentos }, { data: solicitacoes }, { data: usuarios }] =
     await Promise.all([
@@ -182,7 +182,7 @@ export default async function DetalheCliente({
           )}
         </Cartao>
 
-        {gestor && (
+        {socio && (
           <Cartao titulo="Excluir cliente" className="border-red-200 xl:col-span-3">
             <form action={excluirCliente} className="flex flex-col gap-3 text-sm text-slate-600">
               <input type="hidden" name="id" value={cliente.id} />

@@ -164,8 +164,14 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
         </Campo>
       </div>
       {cliente && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="ativo" defaultChecked={cliente.ativo} /> Cliente ativo
+        <label className="flex items-start gap-2 text-sm sm:col-span-2 lg:col-span-3">
+          <input type="checkbox" name="ativo" defaultChecked={cliente.ativo} className="mt-0.5" />
+          <span>
+            Cliente ativo
+            <span className="block text-xs text-slate-500">
+              Desmarque e salve para inativar: as obrigações em aberto saem do calendário e das tarefas, e o mês seguinte não gera novas. O histórico fica guardado.
+            </span>
+          </span>
         </label>
       )}
       <div className="sm:col-span-2 lg:col-span-3">

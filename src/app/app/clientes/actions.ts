@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cnpjValido, soDigitos } from "@/lib/formato";
+import { cnpjValido, hojeIso, soDigitos } from "@/lib/formato";
 import { exigirEquipe, exigirGestor } from "@/lib/sessao";
 import { REGIMES, type Regime } from "@/lib/tipos";
 
@@ -54,8 +54,17 @@ export async function atualizarCliente(_estado: string | null, formData: FormDat
   const dados = { ...dadosCliente(formData), ativo: formData.get("ativo") === "on" };
   const erro = validar(dados);
   if (erro) return erro;
+  const { data: antes } = await supabase.from("clientes").select("ativo").eq("id", id).maybeSingle();
   const { error } = await supabase.from("clientes").update(dados).eq("id", id);
   if (error) return error.code === "23505" ? "Já existe cliente com esse CNPJ." : "Não foi possível salvar o cliente.";
+  if (antes?.ativo && !dados.ativo) {
+    // Inativou: as obrigações em aberto saem do calendário e das tarefas (histórico concluído fica)
+    await supabase.from("tarefas").update({ status: "cancelada" }).eq("cliente_id", id).in("status", ["pendente", "em_andamento"]);
+  } else if (antes && !antes.ativo && dados.ativo) {
+    // Reativou: volta as obrigações canceladas que ainda não venceram
+    await supabase.from("tarefas").update({ status: "pendente" }).eq("cliente_id", id).eq("status", "cancelada").gte("vencimento", hojeIso());
+  }
+  revalidatePath("/app", "layout");
   revalidatePath("/app/clientes");
   revalidatePath(`/app/clientes/${id}`);
   return "ok";
@@ -79,11 +88,12 @@ export async function salvarObrigacoesCliente(formData: FormData) {
   redirect(`/app/clientes/${clienteId}?aba=obrigacoes&${error ? "erro=Não foi possível salvar." : "ok=Obrigações do cliente salvas."}`);
 }
 
-// Exclui o cliente de vez (só gestor/sócio). O banco apaga em cascata tarefas,
+// Exclui o cliente de vez (só sócio). O banco apaga em cascata tarefas,
 // documentos, atendimentos e obrigações do cliente; aqui removemos também os PDFs do Storage.
 export async function excluirCliente(formData: FormData) {
-  const { supabase } = await exigirGestor();
+  const { supabase, perfil } = await exigirGestor();
   const id = String(formData.get("id") ?? "");
+  if (perfil.papel !== "socio") redirect(`/app/clientes/${id}?aba=cadastro&erro=${encodeURIComponent("Só o sócio pode excluir clientes.")}`);
   if (formData.get("confirmo") !== "on") {
     redirect(`/app/clientes/${id}?aba=cadastro&erro=${encodeURIComponent("Marque a confirmação para excluir.")}`);
   }
