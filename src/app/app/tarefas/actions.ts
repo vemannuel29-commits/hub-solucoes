@@ -36,7 +36,8 @@ export async function alterarStatus(formData: FormData) {
   const id = texto(formData, "id");
   const status = texto(formData, "status") as StatusTarefa | null;
   if (!id || !status || !STATUS_TAREFA.includes(status)) return;
-  await supabase.from("tarefas").update({ status }).eq("id", id);
+  const { error } = await supabase.from("tarefas").update({ status }).eq("id", id);
+  if (error?.code === "P0001") redirect(`/app/tarefas?erro=${encodeURIComponent(error.message)}`);
   revalidatePath("/app", "layout");
 }
 

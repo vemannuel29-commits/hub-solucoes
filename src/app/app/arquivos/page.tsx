@@ -17,6 +17,7 @@ type Recibo = {
   visivel_cliente: boolean;
   enviado_por: string | null;
   criado_em: string;
+  validacao: { resultado: string; motivos: string[]; conferido: string[] } | null;
 };
 
 function mesAnterior(hoje: string) {
@@ -32,7 +33,7 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
 
   let consulta = supabase
     .from("documentos")
-    .select("id, cliente_id, obrigacao_id, nome, competencia, visivel_cliente, enviado_por, criado_em")
+    .select("id, cliente_id, obrigacao_id, nome, competencia, visivel_cliente, enviado_por, criado_em, validacao")
     .eq("categoria", "recibo")
     .order("criado_em", { ascending: false })
     .limit(300);
@@ -92,7 +93,7 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
                 Filtrar
               </Botao>
             </form>
-            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Arquivo", "Enviado", "Portal", ""]} vazio={lista.length === 0}>
+            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Arquivo", "Validação", "Enviado", "Portal", ""]} vazio={lista.length === 0}>
               {lista.map((r) => (
                 <tr key={r.id}>
                   <Celula>
@@ -107,6 +108,17 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
                       <FileText className="h-4 w-4 shrink-0" />
                       <span className="truncate">{r.nome}</span>
                     </a>
+                  </Celula>
+                  <Celula>
+                    <span title={r.validacao ? [...r.validacao.conferido, ...r.validacao.motivos].join("\n") : "Enviado antes da validação"}>
+                      {r.validacao?.resultado === "aprovado" ? (
+                        <Etiqueta cor="verde">Validado</Etiqueta>
+                      ) : r.validacao?.resultado === "suspeito" ? (
+                        <Etiqueta cor="amarelo">Suspeito</Etiqueta>
+                      ) : (
+                        <Etiqueta>Sem validação</Etiqueta>
+                      )}
+                    </span>
                   </Celula>
                   <Celula className="whitespace-nowrap text-xs text-slate-500">
                     {formatarData(r.criado_em)}

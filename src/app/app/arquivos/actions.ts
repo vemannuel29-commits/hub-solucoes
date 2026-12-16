@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { exigirEquipe } from "@/lib/sessao";
+import { validarRecibo } from "@/lib/validar-recibo";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
 
@@ -20,9 +21,30 @@ export async function enviarArquivo(formData: FormData): Promise<{ ok: boolean; 
   if (arquivo.type !== "application/pdf" && !arquivo.name.toLowerCase().endsWith(".pdf")) return { ok: false, msg: "Envie em PDF." };
 
   const competencia = `${mes}-01`;
+  const [{ data: cliente }, { data: obrigacao }] = await Promise.all([
+    supabase.from("clientes").select("cnpj").eq("id", clienteId).maybeSingle(),
+    supabase.from("obrigacoes").select("nome").eq("id", obrigacaoId).maybeSingle(),
+  ]);
+  if (!cliente || !obrigacao) return { ok: false, msg: "Cliente ou obrigação não encontrados." };
+
+  // Conferência do recibo: tipo do documento, CNPJ, competência e sinais de edição
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const validacao = await validarRecibo(bytes, { obrigacao: obrigacao.nome, cnpj: cliente.cnpj, competencia: mes });
+  if (validacao.resultado === "reprovado") return { ok: false, msg: `Recusado: ${validacao.motivos.join(" ")}` };
+  const { data: repetido } = await supabase
+    .from("documentos")
+    .select("nome, clientes(razao_social)")
+    .eq("hash_sha256", validacao.hash)
+    .limit(1)
+    .maybeSingle();
+  if (repetido) {
+    const dono = (repetido.clientes as unknown as { razao_social: string } | null)?.razao_social ?? "outro cliente";
+    return { ok: false, msg: `Recusado: este mesmo arquivo já foi anexado antes (${dono}).` };
+  }
+
   const nomeSeguro = arquivo.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-120);
   const caminho = `${clienteId}/recibos/${randomUUID()}-${nomeSeguro}`;
-  const { error: erroUpload } = await supabase.storage.from("documentos").upload(caminho, arquivo, { contentType: "application/pdf" });
+  const { error: erroUpload } = await supabase.storage.from("documentos").upload(caminho, bytes, { contentType: "application/pdf" });
   if (erroUpload) return { ok: false, msg: "Não foi possível enviar o arquivo." };
 
   const { data: tarefa } = await supabase
@@ -44,6 +66,8 @@ export async function enviarArquivo(formData: FormData): Promise<{ ok: boolean; 
       obrigacao_id: obrigacaoId,
       tarefa_id: tarefa?.id ?? null,
       visivel_cliente: formData.get("visivel_cliente") === "on",
+      hash_sha256: validacao.hash,
+      validacao,
     })
     .select("id")
     .single();
@@ -53,7 +77,9 @@ export async function enviarArquivo(formData: FormData): Promise<{ ok: boolean; 
   }
 
   let msg = "Anexado.";
-  if (tarefa && formData.get("concluir") === "on") {
+  if (validacao.resultado === "suspeito") {
+    msg = `Anexado, mas SEM baixa (PDF suspeito): ${validacao.motivos.join(" ")} O gestor pode conferir e concluir.`;
+  } else if (tarefa && formData.get("concluir") === "on") {
     await supabase
       .from("tarefas")
       .update({

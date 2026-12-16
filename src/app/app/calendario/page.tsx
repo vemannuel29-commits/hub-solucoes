@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { concluirEmLote } from "./actions";
 import { BotaoWhatsApp } from "@/components/botao-whatsapp";
 import { StatusTarefa } from "@/components/status-tarefa";
-import { Botao, Campo, Cartao, Celula, Selecao, Tabela, Titulo } from "@/components/ui";
+import { Aviso, Botao, Campo, Cartao, Celula, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCompetencia, formatarData, hojeIso } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
 import { DEPARTAMENTOS, NOME_DEPARTAMENTO, type Cliente, type Perfil, type Tarefa } from "@/lib/tipos";
@@ -99,6 +99,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   return (
     <>
       <Titulo subtitulo="Vencimentos das obrigações por dia. Clique em um dia para ver os clientes.">Calendário</Titulo>
+      {filtros.aviso && <Aviso>{filtros.aviso}</Aviso>}
 
       <Cartao className="mb-6">
         <form className="grid grid-cols-2 items-end gap-3 md:grid-cols-5">
