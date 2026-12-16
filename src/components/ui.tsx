@@ -88,7 +88,7 @@ export function Campo({ rotulo, children, ajuda }: { rotulo: string; children: R
 }
 
 const estiloEntrada =
-  "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] placeholder:text-slate-400 focus:border-marca-500 focus:outline-none focus:ring-4 focus:ring-marca-100 disabled:bg-slate-50";
+  "h-10 min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-[0_1px_2px_rgba(16,24,40,0.04)] placeholder:text-slate-400 focus:border-marca-500 focus:outline-none focus:ring-4 focus:ring-marca-100 disabled:bg-slate-50";
 
 export function Entrada({ className = "", ...props }: ComponentProps<"input">) {
   const arquivo = props.type === "file";

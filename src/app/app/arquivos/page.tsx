@@ -50,7 +50,7 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
   const lista = (recibos ?? []) as Recibo[];
   const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj">[];
   const obrigs = (obrigacoes ?? []) as Pick<Obrigacao, "id" | "nome" | "ativo" | "palavras_drive">[];
-  const nomeCliente = new Map(empresas.map((c) => [c.id, c.nome_fantasia || c.razao_social]));
+  const nomeCliente = new Map(empresas.map((c) => [c.id, c.razao_social]));
   const nomeObrig = new Map(obrigs.map((o) => [o.id, o.nome]));
   const nomePessoa = new Map(((equipe ?? []) as Pick<Perfil, "id" | "nome">[]).map((p) => [p.id, p.nome]));
 
@@ -62,8 +62,21 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
       {f.erro && <Aviso>{f.erro}</Aviso>}
       {f.ok && <Aviso tipo="ok">{f.ok}</Aviso>}
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="xl:col-span-2">
+      <div id="enviar" className="mb-6 scroll-mt-6">
+          <Cartao titulo="Anexar arquivos" descricao="Recibos em PDF, até 10 MB cada. O Hub lê o PDF, reconhece cliente, obrigação e competência e dá a baixa.">
+            <EnvioEmLote
+              empresas={empresas.map((c) => ({ id: c.id, nome: c.razao_social, cnpj: c.cnpj }))}
+              obrigs={obrigs.filter((o) => o.ativo).map((o) => ({ id: o.id, nome: o.nome, palavras: o.palavras_drive ?? [] }))}
+              padrao={{ cliente: f.cliente ?? "", obrigacao: f.obrigacao ?? "", mes: f.mes ?? competenciaPadrao }}
+            />
+            <p className="mt-4 text-xs text-slate-500">
+              Não achou a obrigação? Peça ao gestor para cadastrar em <Link href="/app/obrigacoes" className="text-marca-600 hover:underline">Obrigações</Link>.
+            </p>
+          </Cartao>
+      </div>
+
+      <div>
+        <div>
           <Cartao semEspaco>
             <form className="grid grid-cols-2 items-end gap-3 border-b border-slate-100 p-4 md:grid-cols-4">
               <Campo rotulo="Cliente">
@@ -71,7 +84,7 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
                   <option value="">Todos</option>
                   {empresas.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.nome_fantasia || c.razao_social}
+                      {c.razao_social}
                     </option>
                   ))}
                 </Selecao>
@@ -137,18 +150,6 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
           </Cartao>
         </div>
 
-        <div id="enviar" className="scroll-mt-6">
-          <Cartao titulo="Anexar arquivos" descricao="PDFs até 10 MB cada. Conclui a tarefa da obrigação no mês, se existir.">
-            <EnvioEmLote
-              empresas={empresas.map((c) => ({ id: c.id, nome: c.nome_fantasia || c.razao_social, cnpj: c.cnpj }))}
-              obrigs={obrigs.filter((o) => o.ativo).map((o) => ({ id: o.id, nome: o.nome, palavras: o.palavras_drive ?? [] }))}
-              padrao={{ cliente: f.cliente ?? "", obrigacao: f.obrigacao ?? "", mes: f.mes ?? competenciaPadrao }}
-            />
-            <p className="mt-3 text-xs text-slate-500">
-              Não achou a obrigação? Peça ao gestor para cadastrar em <Link href="/app/obrigacoes" className="text-marca-600 hover:underline">Obrigações</Link>.
-            </p>
-          </Cartao>
-        </div>
       </div>
     </>
   );
