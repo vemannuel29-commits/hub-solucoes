@@ -40,6 +40,7 @@ export const NOME_STATUS_SOLICITACAO: Record<StatusSolicitacao, string> = {
 
 export const CATEGORIAS_DOCUMENTO = [
   ["guia", "Guia"],
+  ["recibo", "Recibo de obrigação"],
   ["certidao", "Certidão"],
   ["contrato", "Contrato"],
   ["folha", "Folha"],

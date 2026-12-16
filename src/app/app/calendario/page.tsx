@@ -10,6 +10,7 @@ import { DEPARTAMENTOS, NOME_DEPARTAMENTO, type Cliente, type Perfil, type Taref
 
 type Filtros = { [chave: string]: string | undefined };
 type Linha = Pick<Tarefa, "id" | "titulo" | "vencimento" | "status" | "cliente_id" | "responsavel_id" | "competencia" | "arquivo_url" | "arquivo_nome"> & {
+  obrigacao_id: string | null;
   obrigacoes: { nome: string } | null;
 };
 
@@ -56,7 +57,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   let consulta = supabase
     .from("tarefas")
-    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, obrigacoes(nome)")
+    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, obrigacao_id, obrigacoes(nome)")
     .gte("vencimento", dias[0])
     .lte("vencimento", dias[dias.length - 1])
     .neq("status", "cancelada")
@@ -305,6 +306,14 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                               >
                                 Registrar atendimento
                               </Link>
+                              {t.obrigacao_id && t.competencia && (
+                                <Link
+                                  href={`/app/recibos?${new URLSearchParams({ cliente: c.id, obrigacao: t.obrigacao_id, mes: t.competencia.slice(0, 7) }).toString()}#enviar`}
+                                  className="text-xs font-medium text-marca-600 hover:underline"
+                                >
+                                  Anexar recibo
+                                </Link>
+                              )}
                             </div>
                           )}
                         </Celula>
