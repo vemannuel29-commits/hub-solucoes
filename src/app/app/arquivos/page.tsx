@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
-import { enviarRecibo, excluirRecibo } from "./actions";
+import { excluirRecibo } from "./actions";
+import { EnvioEmLote } from "./envio-lote";
 import { Aviso, Botao, Campo, Cartao, Celula, Entrada, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCompetencia, formatarData, hojeIso } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
@@ -42,12 +43,12 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
   const [{ data: recibos }, { data: clientes }, { data: obrigacoes }, { data: equipe }] = await Promise.all([
     consulta,
     supabase.from("clientes").select("id, razao_social, nome_fantasia, cnpj").eq("ativo", true).order("razao_social"),
-    supabase.from("obrigacoes").select("id, nome, ativo").order("nome"),
+    supabase.from("obrigacoes").select("id, nome, ativo, palavras_drive").order("nome"),
     supabase.from("perfis").select("id, nome").neq("papel", "cliente"),
   ]);
   const lista = (recibos ?? []) as Recibo[];
   const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj">[];
-  const obrigs = (obrigacoes ?? []) as Pick<Obrigacao, "id" | "nome" | "ativo">[];
+  const obrigs = (obrigacoes ?? []) as Pick<Obrigacao, "id" | "nome" | "ativo" | "palavras_drive">[];
   const nomeCliente = new Map(empresas.map((c) => [c.id, c.nome_fantasia || c.razao_social]));
   const nomeObrig = new Map(obrigs.map((o) => [o.id, o.nome]));
   const nomePessoa = new Map(((equipe ?? []) as Pick<Perfil, "id" | "nome">[]).map((p) => [p.id, p.nome]));
@@ -125,49 +126,15 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
         </div>
 
         <div id="enviar" className="scroll-mt-6">
-          <Cartao titulo="Anexar arquivo" descricao="PDF até 10 MB. Conclui a tarefa da obrigação no mês, se existir.">
-            <form action={enviarRecibo} className="flex flex-col gap-3">
-              <Campo rotulo="Cliente">
-                <Selecao name="cliente_id" defaultValue={f.cliente ?? ""} required>
-                  <option value="">Selecione</option>
-                  {empresas.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome_fantasia || c.razao_social}
-                    </option>
-                  ))}
-                </Selecao>
-              </Campo>
-              <Campo rotulo="Obrigação">
-                <Selecao name="obrigacao_id" defaultValue={f.obrigacao ?? ""} required>
-                  <option value="">Selecione</option>
-                  {obrigs
-                    .filter((o) => o.ativo)
-                    .map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.nome}
-                      </option>
-                    ))}
-                </Selecao>
-              </Campo>
-              <Campo rotulo="Competência">
-                <Entrada type="month" name="competencia" defaultValue={f.mes ?? competenciaPadrao} required />
-              </Campo>
-              <Campo rotulo="Arquivo (PDF)">
-                <Entrada type="file" name="arquivo" accept="application/pdf,.pdf" required />
-              </Campo>
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" name="concluir" defaultChecked className="h-4 w-4 accent-marca-600" />
-                Concluir a tarefa desta obrigação
-              </label>
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" name="visivel_cliente" defaultChecked className="h-4 w-4 accent-marca-600" />
-                Cliente pode ver no portal
-              </label>
-              <Botao type="submit">Anexar arquivo</Botao>
-              <p className="text-xs text-slate-500">
-                Não achou a obrigação? Peça ao gestor para cadastrar em <Link href="/app/obrigacoes" className="text-marca-600 hover:underline">Obrigações</Link>.
-              </p>
-            </form>
+          <Cartao titulo="Anexar arquivos" descricao="PDFs até 10 MB cada. Conclui a tarefa da obrigação no mês, se existir.">
+            <EnvioEmLote
+              empresas={empresas.map((c) => ({ id: c.id, nome: c.nome_fantasia || c.razao_social, cnpj: c.cnpj }))}
+              obrigs={obrigs.filter((o) => o.ativo).map((o) => ({ id: o.id, nome: o.nome, palavras: o.palavras_drive ?? [] }))}
+              padrao={{ cliente: f.cliente ?? "", obrigacao: f.obrigacao ?? "", mes: f.mes ?? competenciaPadrao }}
+            />
+            <p className="mt-3 text-xs text-slate-500">
+              Não achou a obrigação? Peça ao gestor para cadastrar em <Link href="/app/obrigacoes" className="text-marca-600 hover:underline">Obrigações</Link>.
+            </p>
           </Cartao>
         </div>
       </div>

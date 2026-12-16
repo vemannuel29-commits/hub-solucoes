@@ -2,30 +2,28 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { exigirEquipe } from "@/lib/sessao";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
-const voltar = (tipo: "ok" | "erro", msg: string) => redirect(`/app/arquivos?${tipo}=${encodeURIComponent(msg)}`);
 
-// Anexa o recibo da obrigação acessória e, se pedido, conclui a tarefa do mês
-export async function enviarRecibo(formData: FormData) {
+// Anexa um arquivo de obrigação acessória e, se pedido, conclui a tarefa do mês.
+// Chamado uma vez por arquivo pelo envio em lote da tela (cada chamada fica abaixo do limite de 10 MB).
+export async function enviarArquivo(formData: FormData): Promise<{ ok: boolean; msg: string }> {
   const { supabase } = await exigirEquipe();
   const clienteId = String(formData.get("cliente_id") ?? "");
   const obrigacaoId = String(formData.get("obrigacao_id") ?? "");
   const mes = String(formData.get("competencia") ?? "");
   const arquivo = formData.get("arquivo");
-  if (!clienteId || !obrigacaoId || !/^\d{4}-\d{2}$/.test(mes)) voltar("erro", "Preencha cliente, obrigação e competência.");
-  if (!(arquivo instanceof File) || arquivo.size === 0) voltar("erro", "Escolha o PDF.");
-  const pdf = arquivo as File;
-  if (pdf.size > TAMANHO_MAXIMO) voltar("erro", "Arquivo maior que 10 MB.");
-  if (pdf.type !== "application/pdf" && !pdf.name.toLowerCase().endsWith(".pdf")) voltar("erro", "Envie o arquivo em PDF.");
+  if (!clienteId || !obrigacaoId || !/^\d{4}-\d{2}$/.test(mes)) return { ok: false, msg: "Preencha cliente, obrigação e competência." };
+  if (!(arquivo instanceof File) || arquivo.size === 0) return { ok: false, msg: "Arquivo vazio." };
+  if (arquivo.size > TAMANHO_MAXIMO) return { ok: false, msg: "Arquivo maior que 10 MB." };
+  if (arquivo.type !== "application/pdf" && !arquivo.name.toLowerCase().endsWith(".pdf")) return { ok: false, msg: "Envie em PDF." };
 
   const competencia = `${mes}-01`;
-  const nomeSeguro = pdf.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_").slice(-120);
+  const nomeSeguro = arquivo.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-120);
   const caminho = `${clienteId}/recibos/${randomUUID()}-${nomeSeguro}`;
-  const { error: erroUpload } = await supabase.storage.from("documentos").upload(caminho, pdf, { contentType: "application/pdf" });
-  if (erroUpload) voltar("erro", "Não foi possível enviar o arquivo.");
+  const { error: erroUpload } = await supabase.storage.from("documentos").upload(caminho, arquivo, { contentType: "application/pdf" });
+  if (erroUpload) return { ok: false, msg: "Não foi possível enviar o arquivo." };
 
   const { data: tarefa } = await supabase
     .from("tarefas")
@@ -39,7 +37,7 @@ export async function enviarRecibo(formData: FormData) {
     .from("documentos")
     .insert({
       cliente_id: clienteId,
-      nome: pdf.name,
+      nome: arquivo.name,
       caminho,
       categoria: "recibo",
       competencia,
@@ -51,25 +49,25 @@ export async function enviarRecibo(formData: FormData) {
     .single();
   if (error || !doc) {
     await supabase.storage.from("documentos").remove([caminho]);
-    voltar("erro", "Não foi possível registrar o arquivo.");
+    return { ok: false, msg: "Não foi possível registrar o arquivo." };
   }
 
-  let msg = "Arquivo anexado.";
+  let msg = "Anexado.";
   if (tarefa && formData.get("concluir") === "on") {
     await supabase
       .from("tarefas")
       .update({
-        arquivo_url: `/arquivo/${doc!.id}`,
-        arquivo_nome: pdf.name,
+        arquivo_url: `/arquivo/${doc.id}`,
+        arquivo_nome: arquivo.name,
         ...(tarefa.status === "concluida" ? {} : { status: "concluida" }),
       })
       .eq("id", tarefa.id);
-    msg = tarefa.status === "concluida" ? "Arquivo anexado à tarefa (já estava concluída)." : "Arquivo anexado e tarefa concluída.";
+    msg = tarefa.status === "concluida" ? "Anexado (tarefa já estava concluída)." : "Anexado e tarefa concluída.";
   } else if (!tarefa) {
-    msg = "Arquivo anexado. Não havia tarefa dessa obrigação na competência para concluir.";
+    msg = "Anexado. Não havia tarefa dessa obrigação na competência.";
   }
   revalidatePath("/app", "layout");
-  voltar("ok", msg);
+  return { ok: true, msg };
 }
 
 export async function excluirRecibo(formData: FormData) {
