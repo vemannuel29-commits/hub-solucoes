@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
 import { excluirCertificado, salvarCertificado } from "./actions";
+import { LeitorCertificado } from "./leitor";
 import { BotaoWhatsApp } from "@/components/botao-whatsapp";
 import { AreaTexto, Aviso, Botao, Campo, Cartao, Celula, Entrada, Etiqueta, Indicador, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCnpj, formatarData, hojeIso, somarDias } from "@/lib/formato";
@@ -193,8 +194,9 @@ export default async function Certificados({ searchParams }: { searchParams: Pro
         </div>
 
         <div id="form" className="scroll-mt-6">
-          <Cartao titulo={editar ? "Editar certificado" : "Cadastrar certificado"} descricao="Informe a validade que aparece no certificado.">
-            <form action={salvarCertificado} className="flex flex-col gap-3" key={editar?.id ?? f.novo ?? "novo"}>
+          <Cartao titulo={editar ? "Editar certificado" : "Cadastrar certificado"} descricao="Leia o arquivo do certificado ou preencha à mão.">
+            <LeitorCertificado formId="form-certificado" empresas={empresas.map((c) => ({ id: c.id, cnpj: c.cnpj }))} />
+            <form id="form-certificado" action={salvarCertificado} className="flex flex-col gap-3" key={editar?.id ?? f.novo ?? "novo"}>
               {editar && <input type="hidden" name="id" value={editar.id} />}
               <Campo rotulo="Cliente">
                 <Selecao name="cliente_id" defaultValue={editar?.cliente_id ?? f.novo ?? ""} required className="w-full">
