@@ -32,6 +32,9 @@ export async function criarUsuario(_estado: string | null, formData: FormData) {
     return error?.message.includes("already") ? "Já existe usuário com esse e-mail." : "Não foi possível criar o usuário.";
   }
 
+  // Garante o perfil certo (o gatilho do banco pode criar como "cliente" antes de receber o papel)
+  await admin.from("perfis").update({ papel, nome }).eq("id", data.user.id);
+
   if (papel === "cliente") {
     const { error: erroVinculo } = await supabase.from("cliente_usuarios").insert({ cliente_id: clienteId, usuario_id: data.user.id });
     if (erroVinculo) return "Usuário criado, mas não foi possível ligar à empresa. Tente vincular de novo.";
