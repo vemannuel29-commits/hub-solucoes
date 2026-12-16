@@ -1,4 +1,4 @@
-import { alternarAtivo, vincularEmpresa } from "./actions";
+import { alternarAtivo, definirSenha, vincularEmpresa } from "./actions";
 import { FormularioUsuario } from "./formulario";
 import { Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
 import { exigirGestor } from "@/lib/sessao";
@@ -59,6 +59,13 @@ export default async function Usuarios() {
                       <button className="text-xs text-slate-500 hover:underline">{p.ativo ? "Bloquear" : "Reativar"}</button>
                     )}
                   </form>
+                  {p.id !== perfil.id && (
+                    <form action={definirSenha} className="mt-1 flex items-center gap-1">
+                      <input type="hidden" name="id" value={p.id} />
+                      <input name="senha" minLength={8} required autoComplete="off" placeholder="Nova senha" className="h-7 w-28 rounded border border-slate-200 px-2 text-xs" />
+                      <button className="text-xs font-medium text-marca-600 hover:underline">Definir senha</button>
+                    </form>
+                  )}
                 </Celula>
               </tr>
             ))}

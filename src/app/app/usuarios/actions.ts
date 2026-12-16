@@ -14,7 +14,8 @@ export async function criarUsuario(_estado: string | null, formData: FormData) {
   const clienteId = String(formData.get("cliente_id") ?? "");
 
   if (!nome || !email) return "Informe nome e e-mail.";
-  if (senha.length < 8) return "A senha provisória precisa ter pelo menos 8 caracteres.";
+  // Senha em branco: cria o cadastro sem acesso; a senha é definida depois em "Definir senha"
+  if (senha && senha.length < 8) return "A senha provisória precisa ter pelo menos 8 caracteres.";
   if (!PAPEIS.includes(papel)) return "Perfil inválido.";
   if ((papel === "socio" || papel === "gestor") && perfil.papel !== "socio") return "Só o sócio cria sócios e gestores.";
   if (papel === "cliente" && !clienteId) return "Escolha a empresa do usuário cliente.";
@@ -22,7 +23,7 @@ export async function criarUsuario(_estado: string | null, formData: FormData) {
   const admin = criarClienteAdmin();
   const { data, error } = await admin.auth.admin.createUser({
     email,
-    password: senha,
+    ...(senha ? { password: senha } : {}),
     email_confirm: true,
     user_metadata: { nome },
     app_metadata: { papel },
@@ -56,5 +57,14 @@ export async function alternarAtivo(formData: FormData) {
   await supabase.from("perfis").update({ ativo: !ativo }).eq("id", id);
   // Bloqueia também o login
   await criarClienteAdmin().auth.admin.updateUserById(id, { ban_duration: ativo ? "876000h" : "none" });
+  revalidatePath("/app/usuarios");
+}
+
+export async function definirSenha(formData: FormData) {
+  await exigirGestor();
+  const id = String(formData.get("id") ?? "");
+  const senha = String(formData.get("senha") ?? "");
+  if (!id || senha.length < 8) return;
+  await criarClienteAdmin().auth.admin.updateUserById(id, { password: senha });
   revalidatePath("/app/usuarios");
 }

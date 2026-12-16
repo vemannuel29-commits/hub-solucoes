@@ -34,7 +34,7 @@ export function FormularioUsuario({ clientes, podeCriarGestor }: { clientes: Pic
         </Selecao>
       </Campo>
       <Campo rotulo="Senha provisória (mín. 8)">
-        <Entrada type="text" name="senha" minLength={8} required autoComplete="off" />
+        <Entrada type="text" name="senha" minLength={8} autoComplete="off" placeholder="Em branco = definir depois" />
       </Campo>
       {papel === "cliente" && (
         <div className="sm:col-span-2">
