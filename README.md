@@ -27,7 +27,6 @@ Tecnologia: Next.js 16 + Supabase (PostgreSQL, login e armazenamento de arquivos
    update perfis set papel = 'socio', nome = 'Seu nome' where email = 'seu@email.com';
    ```
 
-5. Em **Project Settings > API**, copie a URL, a chave `anon` e a chave `service_role`.
 
 ### 2. Rodar no computador (opcional)
 
@@ -40,7 +39,7 @@ npm run dev                  # abre em http://localhost:3000
 ### 3. Publicar (Vercel)
 
 1. Em [vercel.com](https://vercel.com), importe este repositório.
-2. Cadastre as variáveis de `.env.example` em **Settings > Environment Variables**.
+2. No Supabase, em **Settings > Integrations > Vercel**, conecte o projeto: as chaves são enviadas para a Vercel automaticamente (não é preciso copiar chave).
 3. Publique. Cada alteração enviada ao GitHub atualiza o site.
 
 ## Uso
