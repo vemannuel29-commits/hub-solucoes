@@ -123,3 +123,4 @@ export type Solicitacao = {
   respondido_em: string | null;
   fechado_em: string | null;
 };
+export const TIPOS_CERTIFICADO = ["e-CNPJ A1", "e-CNPJ A3", "e-CPF A1", "e-CPF A3"] as const;

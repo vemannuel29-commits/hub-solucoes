@@ -9,6 +9,7 @@ export default async function LayoutEquipe({ children }: { children: React.React
     { href: "/app/arquivos", rotulo: "Arquivos", icone: "arquivos", grupo: "Operação" },
     { href: "/app/tarefas", rotulo: "Tarefas", icone: "tarefas", grupo: "Operação" },
     { href: "/app/clientes", rotulo: "Clientes", icone: "clientes", grupo: "Operação" },
+    { href: "/app/certificados", rotulo: "Certificados", icone: "certificados", grupo: "Operação" },
     { href: "/app/solicitacoes", rotulo: "Atendimentos", icone: "solicitacoes", grupo: "Operação" },
   ];
   if (ehGestor(perfil)) {

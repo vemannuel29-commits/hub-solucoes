@@ -156,7 +156,10 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
         <Entrada name="telefone" defaultValue={cliente?.telefone ?? ""} placeholder="86 99999-9999" />
       </Campo>
       <Campo rotulo="Validade do certificado digital">
-        <Entrada type="date" name="certificado_validade" defaultValue={cliente?.certificado_validade ?? ""} />
+        <a href={cliente ? `/app/certificados?cliente=${cliente.id}` : "/app/certificados"} className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600 hover:border-marca-500">
+          {cliente?.certificado_validade ? cliente.certificado_validade.split("-").reverse().join("/") : "Não cadastrado"}
+          <span className="ml-auto text-xs font-medium text-marca-600">Gerenciar em Certificados</span>
+        </a>
       </Campo>
       <div className="sm:col-span-2">
         <Campo rotulo="Observações">

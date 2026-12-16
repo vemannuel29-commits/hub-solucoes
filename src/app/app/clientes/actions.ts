@@ -23,7 +23,6 @@ function dadosCliente(formData: FormData) {
     responsavel_id: texto(formData, "responsavel_id"),
     email: texto(formData, "email"),
     telefone: texto(formData, "telefone") ? soDigitos(String(formData.get("telefone"))) : null,
-    certificado_validade: texto(formData, "certificado_validade"),
     observacoes: texto(formData, "observacoes"),
     ativo: formData.get("ativo") !== null ? formData.get("ativo") === "on" : true,
   };
