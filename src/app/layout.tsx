@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "Hub de Soluções",
+  title: "Hub de Soluções | Forte Contabilidade",
   description: "Área do colaborador e área do cliente do escritório",
 };
 

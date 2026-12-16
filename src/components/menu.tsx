@@ -44,13 +44,12 @@ export function Menu({ perfil, itens }: { perfil: Perfil; itens: ItemMenu[] }) {
 
   return (
     <aside className="flex w-full shrink-0 flex-col bg-lateral text-slate-300 md:sticky md:top-0 md:h-screen md:w-64">
-      <div className="flex items-center gap-3 px-5 py-5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-marca-500 to-marca-700 text-sm font-bold text-white shadow-lg shadow-marca-900/40">
-          HS
-        </span>
+      <div className="flex items-center gap-3 border-b border-white/5 px-5 py-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-branca.png" alt="Forte Contabilidade" className="h-11 w-auto" />
         <div className="leading-tight">
-          <p className="text-[15px] font-semibold text-white">Hub de Soluções</p>
-          <p className="text-[11px] text-slate-400">Escritório contábil</p>
+          <p className="text-[13px] font-semibold text-white">Hub de Soluções</p>
+          <p className="text-[11px] text-marca-100/60">Forte Contabilidade</p>
         </div>
       </div>
 

@@ -13,11 +13,10 @@ export default function Login() {
       <section className="relative hidden overflow-hidden bg-lateral p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-marca-600/30 blur-3xl" />
         <div className="absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-marca-500/20 blur-3xl" />
-        <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-marca-500 to-marca-700 font-bold shadow-lg">
-            HS
-          </span>
-          <span className="text-lg font-semibold">Hub de Soluções</span>
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-branca.png" alt="Forte Contabilidade" className="h-20 w-auto" />
+          <p className="mt-3 text-sm font-medium uppercase tracking-[0.2em] text-marca-100/70">Hub de Soluções</p>
         </div>
         <div className="relative max-w-md">
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">A rotina do escritório organizada, do prazo ao cliente.</h1>
@@ -39,9 +38,9 @@ export default function Login() {
 
       <section className="flex items-center justify-center bg-white p-6">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-marca-600 font-bold text-white">HS</span>
-            <span className="text-lg font-semibold">Hub de Soluções</span>
+          <div className="mb-8 lg:hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Forte Contabilidade" className="h-16 w-auto" />
           </div>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Entrar</h2>
           <p className="mb-8 mt-1 text-sm text-slate-500">Use o e-mail e a senha enviados pelo escritório.</p>
