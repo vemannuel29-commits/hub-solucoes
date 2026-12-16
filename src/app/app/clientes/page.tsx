@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Cartao, Celula, Entrada, Etiqueta, Tabela, Titulo } from "@/components/ui";
+import { Plus, Search } from "lucide-react";
+import { Cartao, Celula, Entrada, Etiqueta, Tabela, Titulo, estiloBotaoLink } from "@/components/ui";
 import { formatarCnpj, formatarData, hojeIso, somarDias, soDigitos } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
 import type { Cliente, Perfil } from "@/lib/tipos";
@@ -27,32 +28,36 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
     <>
       <Titulo
         acao={
-          <Link href="/app/clientes/novo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
-            Novo cliente
+          <Link href="/app/clientes/novo" className={estiloBotaoLink}>
+            <Plus className="h-4 w-4" /> Novo cliente
           </Link>
         }
+        subtitulo={`${clientes.length} cliente(s) ${inativos ? "" : "ativos"}`}
       >
         Clientes
       </Titulo>
-      <Cartao>
-        <form className="mb-4 flex flex-wrap items-center gap-3">
-          <Entrada name="busca" defaultValue={busca ?? ""} placeholder="Buscar por nome ou CNPJ" className="w-72" />
+      <Cartao semEspaco>
+        <form className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Entrada name="busca" defaultValue={busca ?? ""} placeholder="Buscar por nome ou CNPJ" className="w-80 pl-9" />
+          </div>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" name="inativos" defaultChecked={!!inativos} /> Mostrar inativos
           </label>
-          <button className="text-sm text-blue-700 hover:underline">Buscar</button>
+          <button className="text-sm font-medium text-marca-600 hover:text-marca-700">Buscar</button>
         </form>
         <Tabela cabecalho={["Cliente", "CNPJ", "Regime", "Responsável", "Certificado"]} vazio={clientes.length === 0}>
           {clientes.map((c) => (
             <tr key={c.id}>
               <Celula>
-                <Link href={`/app/clientes/${c.id}`} className="font-medium text-blue-700 hover:underline">
+                <Link href={`/app/clientes/${c.id}`} className="font-medium text-slate-900 hover:text-marca-600">
                   {c.nome_fantasia || c.razao_social}
                 </Link>
                 {c.nome_fantasia && <p className="text-xs text-slate-500">{c.razao_social}</p>}
                 {!c.ativo && <Etiqueta>Inativo</Etiqueta>}
               </Celula>
-              <Celula className="whitespace-nowrap">{formatarCnpj(c.cnpj)}</Celula>
+              <Celula className="whitespace-nowrap tabular-nums">{formatarCnpj(c.cnpj)}</Celula>
               <Celula>{c.regime}</Celula>
               <Celula>{c.responsavel_id ? nomes.get(c.responsavel_id) ?? "-" : "-"}</Celula>
               <Celula>

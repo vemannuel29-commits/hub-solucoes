@@ -17,10 +17,11 @@ export default async function Solicitacoes({ searchParams }: { searchParams: Pro
     <>
       <Titulo
         acao={
-          <a href={todas ? "/app/solicitacoes" : "/app/solicitacoes?todas=1"} className="text-sm text-blue-700 hover:underline">
+          <a href={todas ? "/app/solicitacoes" : "/app/solicitacoes?todas=1"} className="text-sm font-medium text-marca-600 hover:text-marca-700">
             {todas ? "Ver só as abertas" : "Ver também as fechadas"}
           </a>
         }
+        subtitulo="Pedidos enviados pelo portal do cliente"
       >
         Solicitações dos clientes
       </Titulo>

@@ -9,7 +9,7 @@ export function ListaDocumentos({ documentos, equipe }: { documentos: Documento[
       {documentos.map((d) => (
         <tr key={d.id}>
           <Celula>
-            <a href={`/arquivo/${d.id}`} className="text-blue-700 hover:underline">
+            <a href={`/arquivo/${d.id}`} className="font-medium text-marca-600 hover:underline">
               {d.nome}
             </a>
           </Celula>

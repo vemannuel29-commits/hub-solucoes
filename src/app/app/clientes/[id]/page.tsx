@@ -30,13 +30,12 @@ export default async function DetalheCliente({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Titulo>
+      <Titulo subtitulo={`${formatarCnpj(cliente.cnpj)} · ${cliente.regime}${cliente.municipio ? ` · ${cliente.municipio}/${cliente.uf}` : ""}`}>
         {cliente.nome_fantasia || cliente.razao_social}
-        <span className="ml-3 text-base font-normal text-slate-500">{formatarCnpj(cliente.cnpj)}</span>
       </Titulo>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Cartao titulo="Tarefas abertas">
+        <Cartao titulo="Tarefas abertas" semEspaco>
           <Tabela cabecalho={["Tarefa", "Vencimento", "Situação"]} vazio={!tarefas?.length}>
             {((tarefas ?? []) as Tarefa[]).map((t) => (
               <tr key={t.id}>
@@ -48,7 +47,7 @@ export default async function DetalheCliente({ params }: { params: Promise<{ id:
               </tr>
             ))}
           </Tabela>
-          <Link href={`/app/tarefas?cliente=${id}&situacao=todas`} className="mt-3 inline-block text-sm text-blue-700 hover:underline">
+          <Link href={`/app/tarefas?cliente=${id}&situacao=todas`} className="m-4 inline-block text-sm font-medium text-marca-600 hover:text-marca-700">
             Ver todas as tarefas do cliente
           </Link>
         </Cartao>
@@ -57,9 +56,9 @@ export default async function DetalheCliente({ params }: { params: Promise<{ id:
           <ListaSolicitacoes solicitacoes={(solicitacoes ?? []) as Solicitacao[]} equipe />
         </Cartao>
 
-        <Cartao titulo="Documentos" className="xl:col-span-2">
+        <Cartao titulo="Documentos" descricao="Guias, certidões e arquivos do cliente" className="xl:col-span-2" semEspaco>
           <ListaDocumentos documentos={(documentos ?? []) as Documento[]} equipe />
-          <div className="mt-6 border-t border-slate-100 pt-4">
+          <div className="border-t border-slate-100 p-5">
             <EnvioDocumento clienteId={id} equipe />
           </div>
         </Cartao>

@@ -8,7 +8,7 @@ export function SelecaoAutomatica(props: ComponentProps<"select">) {
     <select
       {...props}
       onChange={(e) => e.currentTarget.form?.requestSubmit()}
-      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+      className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 hover:border-slate-300 focus:border-marca-500 focus:outline-none"
     />
   );
 }

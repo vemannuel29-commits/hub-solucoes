@@ -26,6 +26,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <Titulo
+        subtitulo={`${formatarCnpj(cliente.cnpj)} · ${cliente.regime}`}
         acao={
           lista.length > 1 && (
             <form className="flex items-center gap-2">
@@ -36,17 +37,16 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
                   </option>
                 ))}
               </Selecao>
-              <button className="text-sm text-blue-700 hover:underline">Trocar</button>
+              <button className="text-sm font-medium text-marca-600 hover:text-marca-700">Trocar</button>
             </form>
           )
         }
       >
         {cliente.nome_fantasia || cliente.razao_social}
-        <span className="ml-3 text-base font-normal text-slate-500">{formatarCnpj(cliente.cnpj)}</span>
       </Titulo>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Cartao titulo="Documentos do escritório" className="xl:col-span-2">
+        <Cartao titulo="Documentos do escritório" descricao="Guias, certidões e relatórios disponíveis para você" className="xl:col-span-2" semEspaco>
           <ListaDocumentos documentos={(documentos ?? []) as Documento[]} equipe={false} />
         </Cartao>
         <Cartao titulo="Enviar documento ao escritório">

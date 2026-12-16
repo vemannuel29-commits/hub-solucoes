@@ -8,7 +8,7 @@ export default async function NovoCliente() {
   const { data } = await supabase.from("perfis").select("id, nome").neq("papel", "cliente").eq("ativo", true).order("nome");
   return (
     <>
-      <Titulo>Novo cliente</Titulo>
+      <Titulo subtitulo="Dados cadastrais e responsável no escritório">Novo cliente</Titulo>
       <Cartao>
         <FormularioCliente equipe={(data ?? []) as Pick<Perfil, "id" | "nome">[]} />
       </Cartao>

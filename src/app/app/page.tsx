@@ -1,9 +1,15 @@
 import Link from "next/link";
-import { Cartao, Celula, Tabela, Titulo } from "@/components/ui";
+import { AlarmClock, CalendarClock, MessagesSquare, UserCheck } from "lucide-react";
+import { Cartao, Celula, Indicador, Tabela, Titulo } from "@/components/ui";
 import { StatusTarefa } from "@/components/status-tarefa";
 import { formatarData, hojeIso, somarDias } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
 import type { Perfil, Tarefa } from "@/lib/tipos";
+
+function saudacao() {
+  const hora = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Fortaleza" }).format(new Date()));
+  return hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+}
 
 export default async function Painel() {
   const { supabase, perfil } = await exigirEquipe();
@@ -26,32 +32,43 @@ export default async function Painel() {
   const atrasadas = lista.filter((t) => t.vencimento < hoje);
   const vencendo = lista.filter((t) => t.vencimento >= hoje);
   const minhas = lista.filter((t) => t.responsavel_id === perfil.id);
-
-  const indicadores = [
-    { rotulo: "Atrasadas", valor: atrasadas.length, href: "/app/tarefas?situacao=atrasadas", cor: "text-red-700" },
-    { rotulo: "Vencem em 7 dias", valor: vencendo.length, href: "/app/tarefas?situacao=semana", cor: "text-amber-700" },
-    { rotulo: "Minhas (até 7 dias)", valor: minhas.length, href: `/app/tarefas?responsavel=${perfil.id}`, cor: "text-blue-800" },
-    { rotulo: "Solicitações abertas", valor: solicitacoes ?? 0, href: "/app/solicitacoes", cor: "text-slate-800" },
-  ];
+  const dataHoje = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Fortaleza" }).format(new Date());
 
   return (
     <>
-      <Titulo>Painel</Titulo>
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {indicadores.map((i) => (
-          <Link key={i.rotulo} href={i.href} className="rounded-lg border border-slate-200 bg-white p-4 hover:border-blue-300">
-            <p className="text-sm text-slate-500">{i.rotulo}</p>
-            <p className={`text-3xl font-semibold ${i.cor}`}>{i.valor}</p>
-          </Link>
-        ))}
+      <Titulo subtitulo={<span className="capitalize">{dataHoje}</span>}>
+        {saudacao()}, {perfil.nome.split(" ")[0]}
+      </Titulo>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Link href="/app/tarefas?situacao=atrasadas">
+          <Indicador rotulo="Tarefas atrasadas" valor={atrasadas.length} icone={AlarmClock} tom="vermelho" detalhe="Vencimento já passou" />
+        </Link>
+        <Link href="/app/tarefas?situacao=semana">
+          <Indicador rotulo="Vencem em 7 dias" valor={vencendo.length} icone={CalendarClock} tom="ambar" detalhe="Pendentes e em andamento" />
+        </Link>
+        <Link href={`/app/tarefas?responsavel=${perfil.id}`}>
+          <Indicador rotulo="Minhas tarefas" valor={minhas.length} icone={UserCheck} detalhe="Atrasadas e próximos 7 dias" />
+        </Link>
+        <Link href="/app/solicitacoes">
+          <Indicador rotulo="Solicitações abertas" valor={solicitacoes ?? 0} icone={MessagesSquare} tom="verde" detalhe="Aguardando resposta" />
+        </Link>
       </div>
-      <Cartao titulo="Atrasadas e próximos 7 dias">
+      <Cartao
+        titulo="Agenda da semana"
+        descricao="Tarefas atrasadas e com vencimento nos próximos 7 dias"
+        acao={
+          <Link href="/app/tarefas" className="text-sm font-medium text-marca-600 hover:text-marca-700">
+            Ver todas
+          </Link>
+        }
+        semEspaco
+      >
         <Tabela cabecalho={["Tarefa", "Responsável", "Vencimento", "Situação"]} vazio={lista.length === 0}>
           {lista.map((t) => (
             <tr key={t.id}>
-              <Celula>{t.titulo}</Celula>
-              <Celula>{t.responsavel_id ? nomes.get(t.responsavel_id) ?? "-" : "Sem responsável"}</Celula>
-              <Celula>{formatarData(t.vencimento)}</Celula>
+              <Celula className="font-medium text-slate-900">{t.titulo}</Celula>
+              <Celula>{t.responsavel_id ? nomes.get(t.responsavel_id) ?? "-" : <span className="text-slate-400">Sem responsável</span>}</Celula>
+              <Celula className="tabular-nums">{formatarData(t.vencimento)}</Celula>
               <Celula>
                 <StatusTarefa tarefa={t} />
               </Celula>

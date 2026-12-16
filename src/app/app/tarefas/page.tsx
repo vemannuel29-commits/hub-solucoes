@@ -39,12 +39,12 @@ export default async function Tarefas({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <Titulo>Tarefas</Titulo>
+      <Titulo subtitulo="Obrigações e atividades da equipe, por cliente e responsável">Tarefas</Titulo>
       {filtros.erro && <Aviso>{filtros.erro}</Aviso>}
       {filtros.ok && <Aviso tipo="ok">{filtros.ok}</Aviso>}
 
       <Cartao className="mb-6">
-        <form className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        <form className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Campo rotulo="Situação">
             <Selecao name="situacao" defaultValue={situacao}>
               <option value="abertas">Abertas</option>
@@ -88,7 +88,7 @@ export default async function Tarefas({ searchParams }: { searchParams: Promise<
             <Entrada type="month" name="competencia" defaultValue={filtros.competencia ?? ""} />
           </Campo>
           <div className="flex items-end gap-2">
-            <Botao type="submit">Filtrar</Botao>
+            <Botao type="submit" variante="secundario">Filtrar</Botao>
             <Link href="/app/tarefas" className="px-2 py-2 text-sm text-slate-500 hover:underline">
               Limpar
             </Link>
@@ -96,17 +96,17 @@ export default async function Tarefas({ searchParams }: { searchParams: Promise<
         </form>
       </Cartao>
 
-      <Cartao titulo={`${lista.length} tarefa(s)`} className="mb-6">
+      <Cartao titulo={`${lista.length} tarefa(s)`} descricao="Altere responsável e situação direto na lista" className="mb-6" semEspaco>
         <Tabela cabecalho={["Tarefa", "Cliente", "Depto.", "Compet.", "Vencimento", "Responsável", "Situação", ""]} vazio={lista.length === 0}>
           {lista.map((t) => (
             <tr key={t.id}>
               <Celula>
-                <p className="font-medium">{t.titulo}</p>
+                <p className="font-medium text-slate-900">{t.titulo}</p>
                 {t.descricao && <p className="text-xs text-slate-500">{t.descricao}</p>}
               </Celula>
               <Celula>
                 {t.cliente_id ? (
-                  <Link href={`/app/clientes/${t.cliente_id}`} className="text-blue-700 hover:underline">
+                  <Link href={`/app/clientes/${t.cliente_id}`} className="text-marca-600 hover:underline">
                     {nomeCliente.get(t.cliente_id) ?? "-"}
                   </Link>
                 ) : (
@@ -158,7 +158,7 @@ export default async function Tarefas({ searchParams }: { searchParams: Promise<
       </Cartao>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Cartao titulo="Nova tarefa">
+        <Cartao titulo="Nova tarefa" descricao="Tarefa avulsa, de cliente ou interna">
           <form action={criarTarefa} className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Campo rotulo="Título">
@@ -209,7 +209,7 @@ export default async function Tarefas({ searchParams }: { searchParams: Promise<
         </Cartao>
 
         {ehGestor(perfil) && (
-          <Cartao titulo="Gerar tarefas do mês">
+          <Cartao titulo="Gerar tarefas do mês" descricao="A partir das obrigações recorrentes">
             <p className="mb-4 text-sm text-slate-600">
               Cria as tarefas de cada cliente ativo a partir das obrigações do seu regime. Pode rodar mais de uma vez: tarefas já
               criadas não se repetem. O responsável é o responsável do cliente.

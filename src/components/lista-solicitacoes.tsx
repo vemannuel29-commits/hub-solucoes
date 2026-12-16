@@ -21,14 +21,14 @@ export function ListaSolicitacoes({
         <li key={s.id} className="py-4">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <Etiqueta cor={COR[s.status]}>{NOME_STATUS_SOLICITACAO[s.status]}</Etiqueta>
-            <span className="font-medium">{s.assunto}</span>
+            <span className="font-semibold text-slate-900">{s.assunto}</span>
             {nomeCliente && <span className="text-sm text-slate-500">· {nomeCliente(s.cliente_id)}</span>}
             <span className="text-xs text-slate-400">{formatarData(s.criado_em)}</span>
           </div>
           <p className="whitespace-pre-line text-sm text-slate-700">{s.mensagem}</p>
           {s.resposta && (
-            <div className="mt-2 rounded-md bg-blue-50 p-3 text-sm">
-              <p className="mb-1 text-xs font-medium text-blue-800">Resposta do escritório · {formatarData(s.respondido_em)}</p>
+            <div className="mt-3 rounded-lg border border-marca-100 bg-marca-50/60 p-3 text-sm">
+              <p className="mb-1 text-xs font-semibold text-marca-700">Resposta do escritório · {formatarData(s.respondido_em)}</p>
               <p className="whitespace-pre-line text-slate-700">{s.resposta}</p>
             </div>
           )}

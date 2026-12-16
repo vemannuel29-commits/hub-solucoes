@@ -20,9 +20,9 @@ export default async function Usuarios() {
 
   return (
     <>
-      <Titulo>Usuários</Titulo>
+      <Titulo subtitulo="Equipe do escritório e acessos dos clientes ao portal">Usuários</Titulo>
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-        <Cartao>
+        <Cartao semEspaco>
           <Tabela cabecalho={["Nome", "E-mail", "Perfil", "Empresas (cliente)", "Situação"]}>
             {((perfis ?? []) as Perfil[]).map((p) => (
               <tr key={p.id}>
@@ -35,7 +35,7 @@ export default async function Usuarios() {
                       <p className="mb-1">{empresasDo(p.id).join(", ") || "-"}</p>
                       <form action={vincularEmpresa} className="flex gap-1">
                         <input type="hidden" name="usuario_id" value={p.id} />
-                        <Selecao name="cliente_id" defaultValue="" className="py-1 text-xs">
+                        <Selecao name="cliente_id" defaultValue="" className="h-8 text-xs">
                           <option value="" disabled>
                             Adicionar empresa
                           </option>
@@ -45,7 +45,7 @@ export default async function Usuarios() {
                             </option>
                           ))}
                         </Selecao>
-                        <button className="text-xs text-blue-700 hover:underline">Vincular</button>
+                        <button className="text-xs font-medium text-marca-600 hover:underline">Vincular</button>
                       </form>
                     </>
                   )}

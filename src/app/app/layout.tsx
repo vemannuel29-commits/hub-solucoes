@@ -1,21 +1,26 @@
-import { Menu } from "@/components/menu";
+import { Menu, type ItemMenu } from "@/components/menu";
 import { ehGestor, exigirEquipe } from "@/lib/sessao";
 
 export default async function LayoutEquipe({ children }: { children: React.ReactNode }) {
   const { perfil } = await exigirEquipe();
-  const itens = [
-    { href: "/app", rotulo: "Painel" },
-    { href: "/app/tarefas", rotulo: "Tarefas" },
-    { href: "/app/clientes", rotulo: "Clientes" },
-    { href: "/app/solicitacoes", rotulo: "Solicitações" },
+  const itens: ItemMenu[] = [
+    { href: "/app", rotulo: "Painel", icone: "painel", grupo: "Operação" },
+    { href: "/app/tarefas", rotulo: "Tarefas", icone: "tarefas", grupo: "Operação" },
+    { href: "/app/clientes", rotulo: "Clientes", icone: "clientes", grupo: "Operação" },
+    { href: "/app/solicitacoes", rotulo: "Solicitações", icone: "solicitacoes", grupo: "Operação" },
   ];
   if (ehGestor(perfil)) {
-    itens.push({ href: "/app/obrigacoes", rotulo: "Obrigações" }, { href: "/app/usuarios", rotulo: "Usuários" });
+    itens.push(
+      { href: "/app/obrigacoes", rotulo: "Obrigações", icone: "obrigacoes", grupo: "Gestão" },
+      { href: "/app/usuarios", rotulo: "Usuários", icone: "usuarios", grupo: "Gestão" },
+    );
   }
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Menu perfil={perfil} itens={itens} />
-      <main className="flex-1 p-4 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">{children}</div>
+      </main>
     </div>
   );
 }

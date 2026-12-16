@@ -11,14 +11,12 @@ export default async function Obrigacoes({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Titulo>Obrigações recorrentes</Titulo>
-      <p className="mb-6 max-w-3xl text-sm text-slate-600">
-        Modelos usados em &quot;Gerar tarefas do mês&quot;. Confira os prazos com a legislação vigente: o sistema não ajusta
-        vencimentos que caem em fim de semana ou feriado.
-      </p>
+      <Titulo subtitulo="Modelos usados em “Gerar tarefas do mês”. Confira os prazos com a legislação vigente: vencimentos em fim de semana ou feriado não são ajustados.">
+        Obrigações recorrentes
+      </Titulo>
       {erro && <Aviso>{erro}</Aviso>}
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-        <Cartao>
+        <Cartao semEspaco>
           <Tabela cabecalho={["Obrigação", "Departamento", "Regimes", "Vencimento", "Situação"]} vazio={obrigacoes.length === 0}>
             {obrigacoes.map((o) => (
               <tr key={o.id}>
@@ -29,8 +27,8 @@ export default async function Obrigacoes({ searchParams }: { searchParams: Promi
                   <form action={alterarDia} className="flex items-center gap-1 whitespace-nowrap">
                     <input type="hidden" name="id" value={o.id} />
                     dia
-                    <Entrada type="number" name="dia_vencimento" min={1} max={31} defaultValue={o.dia_vencimento} className="w-16 py-1" />
-                    <button className="text-xs text-blue-700 hover:underline">Salvar</button>
+                    <Entrada type="number" name="dia_vencimento" min={1} max={31} defaultValue={o.dia_vencimento} className="h-8 w-16" />
+                    <button className="text-xs font-medium text-marca-600 hover:underline">Salvar</button>
                   </form>
                   <p className="text-xs text-slate-500">{o.mes_seguinte ? "do mês seguinte" : "do próprio mês"}</p>
                 </Celula>
