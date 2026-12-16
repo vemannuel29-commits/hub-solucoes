@@ -5,6 +5,7 @@ export default async function LayoutEquipe({ children }: { children: React.React
   const { perfil } = await exigirEquipe();
   const itens: ItemMenu[] = [
     { href: "/app", rotulo: "Painel", icone: "painel", grupo: "Operação" },
+    { href: "/app/calendario", rotulo: "Calendário", icone: "calendario", grupo: "Operação" },
     { href: "/app/tarefas", rotulo: "Tarefas", icone: "tarefas", grupo: "Operação" },
     { href: "/app/clientes", rotulo: "Clientes", icone: "clientes", grupo: "Operação" },
     { href: "/app/solicitacoes", rotulo: "Solicitações", icone: "solicitacoes", grupo: "Operação" },
