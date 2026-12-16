@@ -31,12 +31,13 @@ export default async function Processos({ searchParams }: { searchParams: Promis
   if (situacao !== "todos") consulta = consulta.eq("status", situacao);
   if (f.responsavel) consulta = consulta.eq("responsavel_id", f.responsavel);
 
-  const [{ data }, { data: modelos }, { data: clientes }, { data: equipe }, { count: emAndamento }] = await Promise.all([
+  const [{ data }, { data: modelos }, { data: clientes }, { data: equipe }, { count: emAndamento }, { count: concluidos }] = await Promise.all([
     consulta,
     supabase.from("processo_modelos").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("clientes").select("id, razao_social").eq("ativo", true).order("razao_social"),
     supabase.from("perfis").select("id, nome").neq("papel", "cliente").eq("ativo", true).order("nome"),
     supabase.from("processos").select("id", { count: "exact", head: true }).eq("status", "andamento"),
+    supabase.from("processos").select("id", { count: "exact", head: true }).eq("status", "concluido"),
   ]);
   const lista = (data ?? []) as Processo[];
   const pessoas = (equipe ?? []) as Pick<Perfil, "id" | "nome">[];
@@ -67,7 +68,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </Link>
         <Indicador rotulo="Com etapa atrasada" valor={situacao === "andamento" ? atrasados : "-"} icone={AlarmClock} tom="vermelho" detalhe="Prazo de alguma etapa já passou" />
         <Link href="/app/processos?situacao=concluido">
-          <Indicador rotulo="Concluídos" valor="Ver" icone={CheckCircle2} tom="verde" detalhe="Histórico" />
+          <Indicador rotulo="Concluídos" valor={concluidos ?? 0} icone={CheckCircle2} tom="verde" detalhe="Total no histórico" />
         </Link>
       </div>
 
