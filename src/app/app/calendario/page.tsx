@@ -84,7 +84,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   // Mantém os filtros ao navegar
   const base = new URLSearchParams();
-  for (const k of ["responsavel", "cliente", "departamento", "ocultar"]) if (filtros[k]) base.set(k, filtros[k]!);
+  for (const k of ["responsavel", "cliente", "departamento", "ocultar", "visao"]) if (filtros[k]) base.set(k, filtros[k]!);
   const link = (extra: Record<string, string>) => {
     const p = new URLSearchParams(base);
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
@@ -95,6 +95,25 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const [ano, m] = mes.split("-").map(Number);
   const doMes = lista.filter((t) => t.vencimento.startsWith(mes));
   const feitas = doMes.filter((t) => t.status === "concluida").length;
+  const porCliente = filtros.visao === "clientes";
+
+  // Visão por cliente: uma linha por cliente, uma coluna por obrigação do mês
+  const colunas = [...new Set(doMes.filter((t) => t.cliente_id).map((t) => t.obrigacoes?.nome ?? t.titulo))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const linhasCliente = new Map<string, Map<string, Linha>>();
+  for (const t of doMes) {
+    if (!t.cliente_id) continue;
+    const mapa = linhasCliente.get(t.cliente_id) ?? new Map<string, Linha>();
+    mapa.set(t.obrigacoes?.nome ?? t.titulo, t);
+    linhasCliente.set(t.cliente_id, mapa);
+  }
+  const clientesDoMes = [...linhasCliente.keys()]
+    .map((id) => empresa.get(id))
+    .filter((c) => !!c)
+    .sort((a, b) => a.razao_social.localeCompare(b.razao_social, "pt-BR"));
+  const p = new URLSearchParams(base);
+  p.delete("visao");
+  p.set("mes", mes);
+  const linkVisao = (v: string) => `/app/calendario?${p.toString()}${v ? `&visao=${v}` : ""}`;
 
   return (
     <>
@@ -109,7 +128,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               <option value="">Todos</option>
               {empresas.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.nome_fantasia || c.razao_social}
+                  {c.razao_social}
                 </option>
               ))}
             </Selecao>
@@ -141,9 +160,104 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           <Botao type="submit" variante="secundario">
             Filtrar
           </Botao>
+          {porCliente && <input type="hidden" name="visao" value="clientes" />}
         </form>
       </Cartao>
 
+      <div className="mb-4 inline-flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
+        <Link href={linkVisao("")} className={`rounded-md px-3 py-1.5 font-medium ${!porCliente ? "bg-marca-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          Por dia
+        </Link>
+        <Link href={linkVisao("clientes")} className={`rounded-md px-3 py-1.5 font-medium ${porCliente ? "bg-marca-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          Por cliente
+        </Link>
+      </div>
+
+      {porCliente && (
+        <Cartao semEspaco className="mb-6">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <Link href={link({ mes: deslocarMes(mes, -1) })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Mês anterior">
+                <ChevronLeft className="h-5 w-5" />
+              </Link>
+              <h2 className="w-44 text-center text-base font-semibold text-slate-900">
+                {MESES[m - 1]} {ano}
+              </h2>
+              <Link href={link({ mes: deslocarMes(mes, 1) })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Próximo mês">
+                <ChevronRight className="h-5 w-5" />
+              </Link>
+            </div>
+            <p className="text-sm text-slate-500">
+              {clientesDoMes.length} clientes · <span className="font-semibold text-slate-900">{feitas}</span> de {doMes.length} concluídas
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <th className="sticky left-0 bg-slate-50 px-4 py-2.5">Cliente (razão social)</th>
+                  {colunas.map((c) => (
+                    <th key={c} className="px-3 py-2.5 text-center whitespace-nowrap">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {clientesDoMes.length === 0 && (
+                  <tr>
+                    <td colSpan={colunas.length + 1} className="px-4 py-8 text-center text-slate-500">
+                      Nenhuma obrigação neste mês.
+                    </td>
+                  </tr>
+                )}
+                {clientesDoMes.map((c) => {
+                  const mapa = linhasCliente.get(c.id)!;
+                  return (
+                    <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50/60">
+                      <td className="sticky left-0 bg-white px-4 py-2">
+                        <Link href={`/app/clientes/${c.id}?aba=obrigacoes`} className="font-medium text-slate-900 hover:text-marca-600">
+                          {c.razao_social}
+                        </Link>
+                      </td>
+                      {colunas.map((col) => {
+                        const t = mapa.get(col);
+                        if (!t) return <td key={col} className="px-3 py-2 text-center text-slate-300">—</td>;
+                        const cor =
+                          t.status === "concluida"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : t.vencimento < hoje
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-800";
+                        return (
+                          <td key={col} className="px-3 py-2 text-center">
+                            <Link
+                              href={`${link({ mes, dia: t.vencimento })}#dia`}
+                              title={`${col} · vence ${formatarData(t.vencimento)}${t.responsavel_id ? ` · ${nomePessoa.get(t.responsavel_id) ?? ""}` : ""}`}
+                              className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${cor}`}
+                            >
+                              {t.status === "concluida" ? "✓ " : ""}
+                              {t.vencimento.slice(8)}/{t.vencimento.slice(5, 7)}
+                            </Link>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap gap-4 px-5 py-3 text-xs text-slate-500">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-400" /> Atrasada</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> A fazer</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Concluída</span>
+            <span>O número é o dia do vencimento. Clique para abrir o dia.</span>
+          </div>
+        </Cartao>
+      )}
+
+      {!porCliente && (
       <Cartao semEspaco className="mb-6">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-2">
@@ -244,6 +358,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Concluídas</span>
         </div>
       </Cartao>
+      )}
 
       {diaSel && (
         <form action={concluirEmLote} id="dia" className="scroll-mt-6">
@@ -273,7 +388,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                         <Celula>
                           {c ? (
                             <Link href={`/app/clientes/${c.id}`} className="font-medium text-slate-900 hover:text-marca-600">
-                              {c.nome_fantasia || c.razao_social}
+                              {c.razao_social}
                             </Link>
                           ) : (
                             <span className="text-slate-400">Interna</span>

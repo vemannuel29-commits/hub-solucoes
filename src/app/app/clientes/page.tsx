@@ -53,9 +53,9 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
             <tr key={c.id}>
               <Celula>
                 <Link href={`/app/clientes/${c.id}`} className="font-medium text-slate-900 hover:text-marca-600">
-                  {c.nome_fantasia || c.razao_social}
+                  {c.razao_social}
                 </Link>
-                {c.nome_fantasia && <p className="text-xs text-slate-500">{c.razao_social}</p>}
+                {c.nome_fantasia && <p className="text-xs text-slate-500">{c.nome_fantasia}</p>}
                 {!c.ativo && <Etiqueta>Inativo</Etiqueta>}
               </Celula>
               <Celula className="whitespace-nowrap tabular-nums">{formatarCnpj(c.cnpj)}</Celula>
