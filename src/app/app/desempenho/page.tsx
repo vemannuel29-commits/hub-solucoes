@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AlarmClock, CheckCircle2, Clock3, Hourglass } from "lucide-react";
+import { Rosca, type Fatia } from "@/components/rosca";
 import { Cartao, Celula, Indicador, Tabela, Titulo } from "@/components/ui";
 import { hojeIso } from "@/lib/formato";
 import { exigirGestor } from "@/lib/sessao";
@@ -27,6 +28,19 @@ function contar(p: Placar, t: Linha, hoje: string) {
   else p.aVencer++;
 }
 
+// Cores de situação (iguais às barras): verde, âmbar, vermelho e cinza
+const COR = { noPrazo: "#10b981", comAtraso: "#fbbf24", atrasadas: "#ef4444", aVencer: "#cbd5e1" };
+const fatias = (p: Placar): Fatia[] => [
+  { rotulo: "No prazo", valor: p.noPrazo, cor: COR.noPrazo },
+  { rotulo: "Com atraso", valor: p.comAtraso, cor: COR.comAtraso },
+  { rotulo: "Atrasadas", valor: p.atrasadas, cor: COR.atrasadas },
+  { rotulo: "A vencer", valor: p.aVencer, cor: COR.aVencer },
+];
+const pctNoPrazo = (p: Placar) => {
+  const feitas = p.noPrazo + p.comAtraso;
+  return feitas ? `${Math.round((p.noPrazo / feitas) * 100)}%` : "-";
+};
+
 function Barra({ p }: { p: Placar }) {
   if (p.total === 0) return <div className="h-2 rounded-full bg-slate-100" />;
   const pct = (n: number) => `${(n / p.total) * 100}%`;
@@ -40,8 +54,9 @@ function Barra({ p }: { p: Placar }) {
   );
 }
 
-export default async function Desempenho({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  const { mes: mesParam } = await searchParams;
+export default async function Desempenho({ searchParams }: { searchParams: Promise<{ mes?: string; visao?: string }> }) {
+  const { mes: mesParam, visao } = await searchParams;
+  const pizza = visao === "pizza";
   const { supabase } = await exigirGestor();
   const hoje = hojeIso();
   const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : hoje.slice(0, 7);
@@ -83,13 +98,21 @@ export default async function Desempenho({ searchParams }: { searchParams: Promi
         subtitulo="Entregas de cada colaborador pelas tarefas com vencimento no mês"
         acao={
           <div className="flex items-center gap-2">
-            <Link href={`/app/desempenho?mes=${deslocarMes(mes, -1)}`} className={nav}>
+            <div className="mr-3 flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm">
+              <Link href={`/app/desempenho?mes=${mes}`} className={`rounded-md px-3 py-1 ${!pizza ? "bg-marca-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+                Tabela
+              </Link>
+              <Link href={`/app/desempenho?mes=${mes}&visao=pizza`} className={`rounded-md px-3 py-1 ${pizza ? "bg-marca-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+                Pizza
+              </Link>
+            </div>
+            <Link href={`/app/desempenho?mes=${deslocarMes(mes, -1)}${pizza ? "&visao=pizza" : ""}`} className={nav}>
               ‹
             </Link>
             <span className="w-36 text-center text-sm font-semibold text-slate-900">
               {MESES[m - 1]} {ano}
             </span>
-            <Link href={`/app/desempenho?mes=${deslocarMes(mes, 1)}`} className={nav}>
+            <Link href={`/app/desempenho?mes=${deslocarMes(mes, 1)}${pizza ? "&visao=pizza" : ""}`} className={nav}>
               ›
             </Link>
           </div>
@@ -111,6 +134,31 @@ export default async function Desempenho({ searchParams }: { searchParams: Promi
         <Indicador rotulo="A vencer" valor={geral.aVencer} icone={Hourglass} detalhe={`De ${geral.total} tarefas no mês`} />
       </div>
 
+      {pizza ? (
+        <>
+          <Cartao titulo="Equipe toda" descricao="Situação das tarefas com vencimento no mês" className="mb-6">
+            <Rosca fatias={fatias(geral)} tamanho={200} centro={pctNoPrazo(geral)} />
+          </Cartao>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {linhas.map(({ id, nome, placar: p }) => (
+              <Cartao
+                key={id || "sem"}
+                titulo={nome}
+                descricao={`${p.total} tarefa(s) no mês`}
+                acao={
+                  id ? (
+                    <Link href={`/app/tarefas?responsavel=${id}&situacao=todas`} className="text-xs font-medium text-marca-600 hover:underline">
+                      Ver tarefas
+                    </Link>
+                  ) : undefined
+                }
+              >
+                <Rosca fatias={fatias(p)} tamanho={140} centro={pctNoPrazo(p)} />
+              </Cartao>
+            ))}
+          </div>
+        </>
+      ) : (
       <Cartao titulo="Por colaborador" descricao="Clique no nome para ver as tarefas da pessoa" semEspaco>
         <Tabela
           cabecalho={["Colaborador", "Tarefas", "No prazo", "Com atraso", "Atrasadas", "A vencer", "% no prazo", "Andamento"]}
@@ -150,6 +198,7 @@ export default async function Desempenho({ searchParams }: { searchParams: Promi
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> A vencer</span>
         </div>
       </Cartao>
+      )}
     </>
   );
 }
