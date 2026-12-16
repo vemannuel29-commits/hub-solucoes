@@ -24,7 +24,7 @@ function mesAnterior(hoje: string) {
   return d.toISOString().slice(0, 7);
 }
 
-export default async function Recibos({ searchParams }: { searchParams: Promise<Filtros> }) {
+export default async function Arquivos({ searchParams }: { searchParams: Promise<Filtros> }) {
   const f = await searchParams;
   const { supabase } = await exigirEquipe();
   const competenciaPadrao = mesAnterior(hojeIso());
@@ -54,8 +54,8 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <Titulo subtitulo="Recibos de entrega (SPED, EFD ICMS/IPI, EFD Contribuições, DCTFWeb, EFD-Reinf...) por cliente e competência">
-        Recibos de obrigações acessórias
+      <Titulo subtitulo="Recibos e arquivos de entrega (SPED, EFD ICMS/IPI, EFD Contribuições, DCTFWeb, EFD-Reinf...) por cliente e competência">
+        Arquivos das obrigações acessórias
       </Titulo>
       {f.erro && <Aviso>{f.erro}</Aviso>}
       {f.ok && <Aviso tipo="ok">{f.ok}</Aviso>}
@@ -91,7 +91,7 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
                 Filtrar
               </Botao>
             </form>
-            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Recibo", "Enviado", "Portal", ""]} vazio={lista.length === 0}>
+            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Arquivo", "Enviado", "Portal", ""]} vazio={lista.length === 0}>
               {lista.map((r) => (
                 <tr key={r.id}>
                   <Celula>
@@ -125,7 +125,7 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
         </div>
 
         <div id="enviar" className="scroll-mt-6">
-          <Cartao titulo="Anexar recibo" descricao="PDF até 10 MB. Conclui a tarefa da obrigação no mês, se existir.">
+          <Cartao titulo="Anexar arquivo" descricao="PDF até 10 MB. Conclui a tarefa da obrigação no mês, se existir.">
             <form action={enviarRecibo} className="flex flex-col gap-3">
               <Campo rotulo="Cliente">
                 <Selecao name="cliente_id" defaultValue={f.cliente ?? ""} required>
@@ -152,7 +152,7 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
               <Campo rotulo="Competência">
                 <Entrada type="month" name="competencia" defaultValue={f.mes ?? competenciaPadrao} required />
               </Campo>
-              <Campo rotulo="Recibo (PDF)">
+              <Campo rotulo="Arquivo (PDF)">
                 <Entrada type="file" name="arquivo" accept="application/pdf,.pdf" required />
               </Campo>
               <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -163,7 +163,7 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
                 <input type="checkbox" name="visivel_cliente" defaultChecked className="h-4 w-4 accent-marca-600" />
                 Cliente pode ver no portal
               </label>
-              <Botao type="submit">Anexar recibo</Botao>
+              <Botao type="submit">Anexar arquivo</Botao>
               <p className="text-xs text-slate-500">
                 Não achou a obrigação? Peça ao gestor para cadastrar em <Link href="/app/obrigacoes" className="text-marca-600 hover:underline">Obrigações</Link>.
               </p>

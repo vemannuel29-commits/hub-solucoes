@@ -308,10 +308,10 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                               </Link>
                               {t.obrigacao_id && t.competencia && (
                                 <Link
-                                  href={`/app/recibos?${new URLSearchParams({ cliente: c.id, obrigacao: t.obrigacao_id, mes: t.competencia.slice(0, 7) }).toString()}#enviar`}
+                                  href={`/app/arquivos?${new URLSearchParams({ cliente: c.id, obrigacao: t.obrigacao_id, mes: t.competencia.slice(0, 7) }).toString()}#enviar`}
                                   className="text-xs font-medium text-marca-600 hover:underline"
                                 >
-                                  Anexar recibo
+                                  Anexar arquivo
                                 </Link>
                               )}
                             </div>

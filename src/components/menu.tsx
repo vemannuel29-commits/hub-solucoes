@@ -23,7 +23,7 @@ const ICONES: Record<string, LucideIcon> = {
   painel: LayoutDashboard,
   calendario: CalendarDays,
   desempenho: ChartColumn,
-  recibos: FileCheck2,
+  arquivos: FileCheck2,
   tarefas: ListChecks,
   clientes: Building2,
   solicitacoes: MessagesSquare,
