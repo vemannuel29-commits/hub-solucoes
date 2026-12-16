@@ -60,3 +60,21 @@ export async function atualizarCliente(_estado: string | null, formData: FormDat
   revalidatePath(`/app/clientes/${id}`);
   return "ok";
 }
+
+// Aba Obrigações do cliente: grava quais obrigações acessórias o cliente entrega e quem é o responsável
+export async function salvarObrigacoesCliente(formData: FormData) {
+  const { supabase } = await exigirEquipe();
+  const clienteId = String(formData.get("cliente_id") ?? "");
+  const ids = formData.getAll("obrigacao_ids").map(String).filter(Boolean);
+  if (!clienteId || ids.length === 0) return;
+  const marcadas = new Set(formData.getAll("usa").map(String));
+  const linhas = ids.map((obrigacaoId) => ({
+    cliente_id: clienteId,
+    obrigacao_id: obrigacaoId,
+    ativo: marcadas.has(obrigacaoId),
+    responsavel_id: String(formData.get(`resp_${obrigacaoId}`) ?? "") || null,
+  }));
+  const { error } = await supabase.from("cliente_obrigacoes").upsert(linhas);
+  revalidatePath(`/app/clientes/${clienteId}`);
+  redirect(`/app/clientes/${clienteId}?aba=obrigacoes&${error ? "erro=Não foi possível salvar." : "ok=Obrigações do cliente salvas."}`);
+}
