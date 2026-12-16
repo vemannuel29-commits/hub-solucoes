@@ -9,7 +9,7 @@ import { exigirEquipe } from "@/lib/sessao";
 import { DEPARTAMENTOS, NOME_DEPARTAMENTO, type Cliente, type Perfil, type Tarefa } from "@/lib/tipos";
 
 type Filtros = { [chave: string]: string | undefined };
-type Linha = Pick<Tarefa, "id" | "titulo" | "vencimento" | "status" | "cliente_id" | "responsavel_id" | "competencia"> & {
+type Linha = Pick<Tarefa, "id" | "titulo" | "vencimento" | "status" | "cliente_id" | "responsavel_id" | "competencia" | "arquivo_url" | "arquivo_nome"> & {
   obrigacoes: { nome: string } | null;
 };
 
@@ -56,7 +56,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   let consulta = supabase
     .from("tarefas")
-    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, obrigacoes(nome)")
+    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, obrigacoes(nome)")
     .gte("vencimento", dias[0])
     .lte("vencimento", dias[dias.length - 1])
     .neq("status", "cancelada")
@@ -280,7 +280,14 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                         <Celula className="tabular-nums">{t.competencia ? formatarCompetencia(t.competencia) : "-"}</Celula>
                         <Celula>{t.responsavel_id ? nomePessoa.get(t.responsavel_id) ?? "-" : <span className="text-slate-400">Sem responsável</span>}</Celula>
                         <Celula>
-                          <StatusTarefa tarefa={t} />
+                          <div className="flex items-center gap-2">
+                            <StatusTarefa tarefa={t} />
+                            {t.arquivo_url && (
+                              <a href={t.arquivo_url} target="_blank" rel="noopener noreferrer" title={t.arquivo_nome ?? "Arquivo no Drive"} className="text-xs font-medium text-marca-600 hover:underline">
+                                Arquivo
+                              </a>
+                            )}
+                          </div>
                         </Celula>
                         <Celula className="whitespace-nowrap">
                           {c && (

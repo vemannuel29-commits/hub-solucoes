@@ -79,6 +79,7 @@ export type Obrigacao = {
   dia_vencimento: number;
   mes_seguinte: boolean;
   ativo: boolean;
+  palavras_drive: string[];
 };
 
 export type Tarefa = {
@@ -92,6 +93,8 @@ export type Tarefa = {
   vencimento: string;
   status: StatusTarefa;
   concluida_em: string | null;
+  arquivo_url?: string | null;
+  arquivo_nome?: string | null;
 };
 
 export type Documento = {

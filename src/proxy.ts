@@ -25,7 +25,8 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const publica = request.nextUrl.pathname.startsWith("/login");
+  // /api/cron: chamado pelo agendador da Vercel, protegido por CRON_SECRET
+  const publica = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/api/cron");
   if (!user && !publica) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

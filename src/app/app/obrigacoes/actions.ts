@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { baixarPeloDrive } from "@/lib/drive/baixa";
 import { exigirGestor } from "@/lib/sessao";
 import { DEPARTAMENTOS, REGIMES, type Departamento, type Regime } from "@/lib/tipos";
 
@@ -40,4 +41,29 @@ export async function alternarObrigacao(formData: FormData) {
   const ativo = formData.get("ativo") === "true";
   await supabase.from("obrigacoes").update({ ativo: !ativo }).eq("id", id);
   revalidatePath("/app/obrigacoes");
+}
+
+export async function salvarPalavrasDrive(formData: FormData) {
+  const { supabase } = await exigirGestor();
+  const id = String(formData.get("id") ?? "");
+  const palavras = String(formData.get("palavras") ?? "")
+    .split(/[,;]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!id) return;
+  await supabase.from("obrigacoes").update({ palavras_drive: palavras }).eq("id", id);
+  revalidatePath("/app/obrigacoes");
+}
+
+export async function verificarDriveAgora() {
+  await exigirGestor();
+  let msg: string;
+  try {
+    const r = await baixarPeloDrive();
+    msg = `Drive verificado: ${r.novos} arquivo(s) novo(s), ${r.baixas} baixa(s) automática(s).`;
+  } catch (e) {
+    redirect(`/app/obrigacoes?erro=${encodeURIComponent((e as Error).message)}`);
+  }
+  revalidatePath("/app", "layout");
+  redirect(`/app/obrigacoes?ok=${encodeURIComponent(msg)}`);
 }
