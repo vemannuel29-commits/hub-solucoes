@@ -86,6 +86,7 @@ export function EnvioEmLote({
 }) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
+  const contador = useRef(0);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [arrastando, setArrastando] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -99,7 +100,7 @@ export function EnvioEmLote({
       const pdf = arquivo.type === "application/pdf" || arquivo.name.toLowerCase().endsWith(".pdf");
       const palpite = adivinhar(arquivo.name, empresas, obrigs);
       novos.push({
-        chave: `${arquivo.name}-${arquivo.size}-${Math.random()}`,
+        chave: `${arquivo.name}-${arquivo.size}-${++contador.current}`,
         arquivo,
         cliente: palpite.cliente || geral.cliente,
         obrigacao: palpite.obrigacao || geral.obrigacao,
