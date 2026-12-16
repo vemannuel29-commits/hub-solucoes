@@ -233,7 +233,7 @@ export function EnvioEmLote({
 
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Valores padrão (usados quando o PDF não informar)</p>
-        <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_11rem]">
           <Campo rotulo="Cliente">
             <Selecao value={geral.cliente} onChange={(e) => aplicarGeral("cliente", e.target.value)} className="w-full">
               <option value="">Selecione</option>
@@ -262,7 +262,7 @@ export function EnvioEmLote({
 
       {linhas.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-slate-200">
-          <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,1.5fr)_9rem_2rem] gap-3 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
+          <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,1.5fr)_11rem_2rem] gap-3 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
             <span>Arquivo</span>
             <span>Cliente</span>
             <span>Obrigação</span>
@@ -272,7 +272,7 @@ export function EnvioEmLote({
           <ul className="divide-y divide-slate-100">
             {linhas.map((l) => (
               <li key={l.chave} className="px-4 py-3 text-sm">
-                <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,1.5fr)_9rem_2rem]">
+                <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,1.5fr)_11rem_2rem]">
                   <div className="flex min-w-0 items-center gap-2">
                     {l.estado === "ok" ? (
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
