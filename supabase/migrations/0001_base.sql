@@ -130,6 +130,8 @@ create table solicitacoes (
   assunto text not null,
   mensagem text not null,
   status status_solicitacao not null default 'aberta',
+  -- canal de entrada: portal agora; whatsapp na Fase 2
+  origem text not null default 'portal' check (origem in ('portal', 'whatsapp', 'interno')),
   resposta text,
   criado_por uuid references perfis (id) on delete set null default auth.uid(),
   respondido_por uuid references perfis (id) on delete set null,
@@ -257,7 +259,7 @@ create policy documentos_cliente_enviar on documentos for insert
 create policy solicitacoes_equipe on solicitacoes for all using (public.eh_equipe()) with check (public.eh_equipe());
 create policy solicitacoes_cliente_ler on solicitacoes for select using (public.acessa_cliente(cliente_id));
 create policy solicitacoes_cliente_abrir on solicitacoes for insert
-  with check (public.acessa_cliente(cliente_id) and status = 'aberta' and resposta is null);
+  with check (public.acessa_cliente(cliente_id) and status = 'aberta' and resposta is null and origem = 'portal');
 
 -- ---------------------------------------------------------------------------
 -- Storage: bucket privado "documentos", pasta = id do cliente

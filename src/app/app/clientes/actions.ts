@@ -1,0 +1,62 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { cnpjValido, soDigitos } from "@/lib/formato";
+import { exigirEquipe } from "@/lib/sessao";
+import { REGIMES, type Regime } from "@/lib/tipos";
+
+function texto(formData: FormData, campo: string) {
+  const v = String(formData.get(campo) ?? "").trim();
+  return v === "" ? null : v;
+}
+
+function dadosCliente(formData: FormData) {
+  return {
+    razao_social: texto(formData, "razao_social"),
+    nome_fantasia: texto(formData, "nome_fantasia"),
+    cnpj: soDigitos(String(formData.get("cnpj") ?? "")),
+    regime: texto(formData, "regime") as Regime | null,
+    inscricao_estadual: texto(formData, "inscricao_estadual"),
+    municipio: texto(formData, "municipio"),
+    uf: (texto(formData, "uf") ?? "PI").toUpperCase().slice(0, 2),
+    responsavel_id: texto(formData, "responsavel_id"),
+    email: texto(formData, "email"),
+    telefone: texto(formData, "telefone") ? soDigitos(String(formData.get("telefone"))) : null,
+    certificado_validade: texto(formData, "certificado_validade"),
+    observacoes: texto(formData, "observacoes"),
+    ativo: formData.get("ativo") !== null ? formData.get("ativo") === "on" : true,
+  };
+}
+
+function validar(dados: ReturnType<typeof dadosCliente>) {
+  if (!dados.razao_social) return "Informe a razão social.";
+  if (!cnpjValido(dados.cnpj)) return "CNPJ inválido.";
+  if (!dados.regime || !REGIMES.includes(dados.regime)) return "Informe o regime tributário.";
+  return null;
+}
+
+export async function criarCliente(_estado: string | null, formData: FormData) {
+  const { supabase } = await exigirEquipe();
+  const dados = dadosCliente(formData);
+  const erro = validar(dados);
+  if (erro) return erro;
+  const { data, error } = await supabase.from("clientes").insert(dados).select("id").single();
+  if (error) return error.code === "23505" ? "Já existe cliente com esse CNPJ." : "Não foi possível salvar o cliente.";
+  revalidatePath("/app/clientes");
+  redirect(`/app/clientes/${data.id}`);
+}
+
+export async function atualizarCliente(_estado: string | null, formData: FormData) {
+  const { supabase } = await exigirEquipe();
+  const id = texto(formData, "id");
+  if (!id) return "Cliente não encontrado.";
+  const dados = { ...dadosCliente(formData), ativo: formData.get("ativo") === "on" };
+  const erro = validar(dados);
+  if (erro) return erro;
+  const { error } = await supabase.from("clientes").update(dados).eq("id", id);
+  if (error) return error.code === "23505" ? "Já existe cliente com esse CNPJ." : "Não foi possível salvar o cliente.";
+  revalidatePath("/app/clientes");
+  revalidatePath(`/app/clientes/${id}`);
+  return "ok";
+}

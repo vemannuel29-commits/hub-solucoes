@@ -1,0 +1,60 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { exigirGestor } from "@/lib/sessao";
+import { PAPEIS, type Papel } from "@/lib/tipos";
+
+export async function criarUsuario(_estado: string | null, formData: FormData) {
+  const { supabase, perfil } = await exigirGestor();
+  const nome = String(formData.get("nome") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const senha = String(formData.get("senha") ?? "");
+  const papel = String(formData.get("papel") ?? "") as Papel;
+  const clienteId = String(formData.get("cliente_id") ?? "");
+
+  if (!nome || !email) return "Informe nome e e-mail.";
+  if (senha.length < 8) return "A senha provisória precisa ter pelo menos 8 caracteres.";
+  if (!PAPEIS.includes(papel)) return "Perfil inválido.";
+  if ((papel === "socio" || papel === "gestor") && perfil.papel !== "socio") return "Só o sócio cria sócios e gestores.";
+  if (papel === "cliente" && !clienteId) return "Escolha a empresa do usuário cliente.";
+
+  const admin = criarClienteAdmin();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: senha,
+    email_confirm: true,
+    user_metadata: { nome },
+    app_metadata: { papel },
+  });
+  if (error || !data.user) {
+    return error?.message.includes("already") ? "Já existe usuário com esse e-mail." : "Não foi possível criar o usuário.";
+  }
+
+  if (papel === "cliente") {
+    const { error: erroVinculo } = await supabase.from("cliente_usuarios").insert({ cliente_id: clienteId, usuario_id: data.user.id });
+    if (erroVinculo) return "Usuário criado, mas não foi possível ligar à empresa. Tente vincular de novo.";
+  }
+  revalidatePath("/app/usuarios");
+  return "ok";
+}
+
+export async function vincularEmpresa(formData: FormData) {
+  const { supabase } = await exigirGestor();
+  const usuarioId = String(formData.get("usuario_id") ?? "");
+  const clienteId = String(formData.get("cliente_id") ?? "");
+  if (!usuarioId || !clienteId) return;
+  await supabase.from("cliente_usuarios").upsert({ cliente_id: clienteId, usuario_id: usuarioId });
+  revalidatePath("/app/usuarios");
+}
+
+export async function alternarAtivo(formData: FormData) {
+  const { supabase, perfil } = await exigirGestor();
+  const id = String(formData.get("id") ?? "");
+  if (!id || id === perfil.id) return;
+  const ativo = formData.get("ativo") === "true";
+  await supabase.from("perfis").update({ ativo: !ativo }).eq("id", id);
+  // Bloqueia também o login
+  await criarClienteAdmin().auth.admin.updateUserById(id, { ban_duration: ativo ? "876000h" : "none" });
+  revalidatePath("/app/usuarios");
+}
