@@ -12,6 +12,7 @@ export default async function LayoutEquipe({ children }: { children: React.React
   ];
   if (ehGestor(perfil)) {
     itens.push(
+      { href: "/app/desempenho", rotulo: "Desempenho", icone: "desempenho", grupo: "Gestão" },
       { href: "/app/obrigacoes", rotulo: "Obrigações", icone: "obrigacoes", grupo: "Gestão" },
       { href: "/app/usuarios", rotulo: "Usuários", icone: "usuarios", grupo: "Gestão" },
     );

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Building2,
   CalendarDays,
+  ChartColumn,
   ClipboardList,
   FileText,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import { NOME_PAPEL, type Perfil } from "@/lib/tipos";
 const ICONES: Record<string, LucideIcon> = {
   painel: LayoutDashboard,
   calendario: CalendarDays,
+  desempenho: ChartColumn,
   tarefas: ListChecks,
   clientes: Building2,
   solicitacoes: MessagesSquare,
