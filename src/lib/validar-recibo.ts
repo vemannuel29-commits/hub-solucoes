@@ -19,21 +19,23 @@ type Perfil = {
   tipo: string;
   obrigacao: RegExp; // casa com o nome da obrigação cadastrada
   texto: RegExp[]; // pelo menos um precisa aparecer no PDF
+  nao?: RegExp; // se aparecer, não é este documento
   produtor?: RegExp; // programa que gera o original
   aceitaRaiz?: boolean; // CNPJ da matriz vale para a filial (Simples)
 };
 
 const PERFIS: Perfil[] = [
   {
-    tipo: "Recibo SPED Fiscal (EFD ICMS/IPI)",
-    obrigacao: /sped fiscal|efd icms/,
-    texto: [/recibo de entrega de escritura[cç][aã]o fiscal digital/i],
-    produtor: /itext|jasper/i,
-  },
-  {
     tipo: "Recibo EFD Contribuições",
     obrigacao: /efd contribu|pis e cofins/,
     texto: [/efd.?contribui[cç][oõ]es|escritura[cç][aã]o fiscal digital.{0,40}contribui/i],
+    produtor: /itext|jasper/i,
+  },
+  {
+    tipo: "Recibo SPED Fiscal (EFD ICMS/IPI)",
+    obrigacao: /sped fiscal|efd icms/,
+    texto: [/recibo de entrega de escritura[cç][aã]o fiscal digital/i],
+    nao: /contribui[cç][oõ]es|pis\/pasep/i,
     produtor: /itext|jasper/i,
   },
   {
@@ -122,7 +124,7 @@ export async function validarRecibo(
   // Tipo do documento conforme a obrigação
   const perfil = PERFIS.find((p) => p.obrigacao.test(normal(esperado.obrigacao)));
   if (perfil) {
-    if (perfil.texto.some((re) => re.test(texto))) conferido.push(`Documento reconhecido: ${perfil.tipo}`);
+    if (perfil.texto.some((re) => re.test(texto)) && !perfil.nao?.test(texto)) conferido.push(`Documento reconhecido: ${perfil.tipo}`);
     else motivos.push(`O PDF não parece ser ${perfil.tipo}.`);
   }
 
@@ -157,4 +159,66 @@ export async function validarRecibo(
 
   const resultado = motivos.length ? "reprovado" : suspeitas.length ? "suspeito" : "aprovado";
   return { ...base, resultado, tipo: perfil?.tipo ?? null, motivos: [...motivos, ...suspeitas], conferido };
+}
+
+// ---------------------------------------------------------------------------
+// Reconhecimento automático: lê o PDF e sugere cliente, obrigação e competência
+// ---------------------------------------------------------------------------
+export type Identificacao = {
+  clienteId: string | null;
+  obrigacaoId: string | null;
+  competencia: string | null; // AAAA-MM
+  tipo: string | null;
+  cnpjConfere: boolean;
+  semTexto: boolean;
+};
+
+function competenciaPrincipal(texto: string) {
+  const t = normal(texto);
+  const ok = (a: string) => +a.slice(0, 4) >= 2015;
+  const faixa = t.match(/(\d{2})\/(\d{2})\/(20\d{2})\s*a\s*\d{2}\/\d{2}\/20\d{2}/);
+  if (faixa && ok(`${faixa[3]}`)) return `${faixa[3]}-${faixa[2]}`;
+  const apuracao = t.match(/per[ií]odo de\s*apura[cç][aã]o[\s\S]{0,200}?(?<![\d/])(0[1-9]|1[0-2])\/(20\d{2})(?!\d)/);
+  if (apuracao) return `${apuracao[2]}-${apuracao[1]}`;
+  const nome = t.match(new RegExp(`(${MESES.join("|")})\\s*(?:/|de)\\s*(20\\d{2})`));
+  if (nome && ok(nome[2])) return `${nome[2]}-${String(MESES.indexOf(nome[1]) + 1).padStart(2, "0")}`;
+  const solto = t.match(/(?<![\d/])(0[1-9]|1[0-2])\/(20\d{2})(?!\d)/);
+  if (solto && ok(solto[2])) return `${solto[2]}-${solto[1]}`;
+  return null;
+}
+
+export async function identificarRecibo(
+  bytes: Uint8Array,
+  empresas: { id: string; cnpj: string }[],
+  obrigacoes: { id: string; nome: string }[],
+): Promise<Identificacao> {
+  const vazio: Identificacao = { clienteId: null, obrigacaoId: null, competencia: null, tipo: null, cnpjConfere: false, semTexto: false };
+  let texto = "";
+  try {
+    const pdf = await getDocumentProxy(bytes.slice());
+    texto = (await extractText(pdf, { mergePages: true })).text;
+  } catch {
+    return vazio;
+  }
+  if (texto.replace(/\s/g, "").length < 40) return { ...vazio, semTexto: true };
+
+  // Tipo de documento -> obrigação cadastrada
+  const perfil = PERFIS.find((p) => p.texto.some((re) => re.test(texto)) && !p.nao?.test(texto));
+  const obrigacao = perfil ? obrigacoes.find((o) => perfil.obrigacao.test(normal(o.nome))) : undefined;
+
+  // CNPJs no texto: primeiro o completo, depois a matriz pela raiz
+  const cnpjs = [...texto.matchAll(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g)].map((m) => m[0].replace(/\D/g, ""));
+  // na ordem em que aparecem no PDF (o primeiro é o do contribuinte/matriz)
+  let cliente: { id: string; cnpj: string } | undefined;
+  for (const c of cnpjs) if (!cliente) cliente = empresas.find((e) => e.cnpj === c);
+  if (!cliente && perfil?.aceitaRaiz) cliente = empresas.find((e) => cnpjs.some((c) => c.slice(0, 8) === e.cnpj.slice(0, 8) && c.slice(8, 12) === "0001"));
+
+  return {
+    clienteId: cliente?.id ?? null,
+    obrigacaoId: obrigacao?.id ?? null,
+    competencia: competenciaPrincipal(texto),
+    tipo: perfil?.tipo ?? null,
+    cnpjConfere: !!cliente,
+    semTexto: false,
+  };
 }

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { exigirEquipe } from "@/lib/sessao";
-import { validarRecibo } from "@/lib/validar-recibo";
+import { identificarRecibo, validarRecibo, type Identificacao } from "@/lib/validar-recibo";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
 
@@ -105,4 +105,16 @@ export async function excluirRecibo(formData: FormData) {
     if (data.tarefa_id) await supabase.from("tarefas").update({ arquivo_url: null, arquivo_nome: null }).eq("id", data.tarefa_id).eq("arquivo_url", `/arquivo/${id}`);
   }
   revalidatePath("/app", "layout");
+}
+
+// Lê o PDF assim que ele é colocado na tela e sugere cliente, obrigação e competência
+export async function analisarArquivo(formData: FormData): Promise<Identificacao | null> {
+  const { supabase } = await exigirEquipe();
+  const arquivo = formData.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0 || arquivo.size > TAMANHO_MAXIMO) return null;
+  const [{ data: clientes }, { data: obrigacoes }] = await Promise.all([
+    supabase.from("clientes").select("id, cnpj").eq("ativo", true),
+    supabase.from("obrigacoes").select("id, nome").eq("ativo", true),
+  ]);
+  return identificarRecibo(new Uint8Array(await arquivo.arrayBuffer()), clientes ?? [], obrigacoes ?? []);
 }

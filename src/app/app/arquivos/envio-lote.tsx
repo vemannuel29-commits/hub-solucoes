@@ -3,7 +3,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, FileText, Loader2, UploadCloud, X, XCircle } from "lucide-react";
-import { enviarArquivo } from "./actions";
+import { analisarArquivo, enviarArquivo } from "./actions";
 import { Botao, Campo, Entrada, Selecao } from "@/components/ui";
 
 type Empresa = { id: string; nome: string; cnpj: string };
@@ -14,8 +14,9 @@ type Linha = {
   cliente: string;
   obrigacao: string;
   mes: string;
-  estado: "pronto" | "enviando" | "ok" | "erro";
+  estado: "lendo" | "pronto" | "enviando" | "ok" | "erro";
   msg?: string;
+  lido?: string; // o que foi reconhecido no conteúdo do PDF
 };
 
 const LIMITE = 10 * 1024 * 1024;
@@ -103,11 +104,42 @@ export function EnvioEmLote({
         cliente: palpite.cliente || geral.cliente,
         obrigacao: palpite.obrigacao || geral.obrigacao,
         mes: palpite.mes || geral.mes,
-        estado: !pdf || arquivo.size > LIMITE ? "erro" : "pronto",
+        estado: !pdf || arquivo.size > LIMITE ? "erro" : "lendo",
         msg: !pdf ? "Não é PDF." : arquivo.size > LIMITE ? "Maior que 10 MB." : undefined,
       });
     }
     setLinhas((l) => [...l.filter((x) => x.estado !== "ok"), ...novos]);
+    for (const n of novos) if (n.estado === "lendo") lerConteudo(n);
+  }
+
+  // Lê o conteúdo do PDF no servidor: CNPJ, tipo de obrigação e competência
+  async function lerConteudo(linha: Linha) {
+    const fd = new FormData();
+    fd.set("arquivo", linha.arquivo);
+    let r: Awaited<ReturnType<typeof analisarArquivo>> = null;
+    try {
+      r = await analisarArquivo(fd);
+    } catch {}
+    const partes: string[] = [];
+    if (r?.semTexto) partes.push("PDF sem texto (escaneado?)");
+    if (r?.cnpjConfere) partes.push("CNPJ ✓");
+    else if (r && !r.semTexto) partes.push("CNPJ não reconhecido");
+    if (r?.tipo) partes.push(r.tipo);
+    if (r?.competencia) partes.push(`competência ${r.competencia.split("-").reverse().join("/")}`);
+    setLinhas((l) =>
+      l.map((x) =>
+        x.chave === linha.chave
+          ? {
+              ...x,
+              estado: "pronto",
+              cliente: r?.clienteId ?? x.cliente,
+              obrigacao: r?.obrigacaoId ?? x.obrigacao,
+              mes: r?.competencia ?? x.mes,
+              lido: partes.length ? `Lido no PDF: ${partes.join(" · ")}` : "Não consegui ler o PDF; confira os campos.",
+            }
+          : x,
+      ),
+    );
   }
 
   function alterar(chave: string, campo: "cliente" | "obrigacao" | "mes", valor: string) {
@@ -155,6 +187,7 @@ export function EnvioEmLote({
   }
 
   const prontos = linhas.filter((l) => l.estado === "pronto").length;
+  const lendo = linhas.some((l) => l.estado === "lendo");
   const enviados = linhas.filter((l) => l.estado === "ok").length;
 
   return (
@@ -188,7 +221,7 @@ export function EnvioEmLote({
       </div>
 
       <p className="text-xs text-slate-500">
-        O Hub tenta reconhecer cliente (CNPJ no nome), obrigação e competência (ex.: 11-2026) pelo nome do arquivo. O que não reconhecer usa os valores abaixo. Confira antes de enviar.
+        O Hub lê cada PDF e reconhece o cliente pelo CNPJ, o tipo de obrigação (SPED Fiscal, EFD Contribuições, DCTFWeb, PGDAS-D...) e a competência. O que não reconhecer usa os valores abaixo. Confira e clique em Anexar para dar a baixa.
       </p>
 
       <div className="grid gap-2">
@@ -226,7 +259,7 @@ export function EnvioEmLote({
               <div className="flex items-center gap-2">
                 {l.estado === "ok" ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                ) : l.estado === "enviando" ? (
+                ) : l.estado === "enviando" || l.estado === "lendo" ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-marca-600" />
                 ) : l.estado === "erro" ? (
                   <XCircle className="h-4 w-4 shrink-0 text-red-600" />
@@ -242,6 +275,8 @@ export function EnvioEmLote({
                   </button>
                 )}
               </div>
+              {l.estado === "lendo" && <p className="mt-1 text-xs text-marca-700">Lendo o PDF...</p>}
+              {l.lido && l.estado === "pronto" && <p className="mt-1 text-xs text-slate-600">{l.lido}</p>}
               {l.estado === "pronto" && (
                 <div className="mt-2 grid gap-1.5">
                   <select value={l.cliente} onChange={(e) => alterar(l.chave, "cliente", e.target.value)} className="h-8 rounded-md border border-slate-300 px-2 text-xs">
@@ -273,14 +308,14 @@ export function EnvioEmLote({
 
       <label className="flex items-center gap-2 text-sm text-slate-600">
         <input type="checkbox" checked={concluir} onChange={(e) => setConcluir(e.target.checked)} className="h-4 w-4 accent-marca-600" />
-        Concluir a tarefa de cada obrigação
+        Dar baixa na obrigação (concluir a tarefa)
       </label>
       <label className="flex items-center gap-2 text-sm text-slate-600">
         <input type="checkbox" checked={visivel} onChange={(e) => setVisivel(e.target.checked)} className="h-4 w-4 accent-marca-600" />
         Cliente pode ver no portal
       </label>
-      <Botao type="button" onClick={enviarTudo} disabled={enviando || prontos === 0}>
-        {enviando ? "Enviando..." : prontos > 1 ? `Anexar ${prontos} arquivos` : "Anexar arquivo"}
+      <Botao type="button" onClick={enviarTudo} disabled={enviando || lendo || prontos === 0}>
+        {enviando ? "Enviando..." : lendo ? "Lendo os PDFs..." : prontos > 1 ? `Anexar ${prontos} arquivos` : "Anexar arquivo"}
       </Botao>
       {!enviando && enviados > 0 && prontos === 0 && <p className="text-xs text-emerald-700">{enviados} arquivo(s) anexado(s).</p>}
     </div>
