@@ -10,7 +10,7 @@ import { REGIMES, type Cliente, type Perfil } from "@/lib/tipos";
 export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equipe: Pick<Perfil, "id" | "nome">[] }) {
   const [resultado, acao, salvando] = useActionState(cliente ? atualizarCliente : criarCliente, null);
   const form = useRef<HTMLFormElement>(null);
-  const [consulta, setConsulta] = useState<{ estado: "carregando" | "ok" | "erro"; texto: string; cnpj?: string } | null>(null);
+  const [consulta, setConsulta] = useState<{ estado: "carregando" | "ok" | "erro"; texto: string; fonte?: string; link?: string } | null>(null);
 
   async function consultarCnpj() {
     const f = form.current;
@@ -20,11 +20,11 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
       setConsulta({ estado: "erro", texto: "Digite os 14 números do CNPJ para consultar." });
       return;
     }
-    setConsulta({ estado: "carregando", texto: "Consultando a Receita Federal pela BrasilAPI..." });
+    setConsulta({ estado: "carregando", texto: "Consultando os dados públicos do CNPJ na Receita Federal..." });
     try {
-      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
-      if (!r.ok) throw new Error(r.status === 404 ? "CNPJ não encontrado na Receita Federal." : "A consulta não respondeu. Tente de novo em instantes.");
+      const r = await fetch(`/api/cnpj/${cnpj}`);
       const d = await r.json();
+      if (!r.ok) throw new Error(d.erro ?? "Não foi possível consultar agora. Tente de novo.");
       const definir = (nome: string, valor: string | null | undefined, soSeVazio = false) => {
         const el = f.elements.namedItem(nome) as HTMLInputElement | HTMLSelectElement | null;
         if (!el || !valor) return;
@@ -37,17 +37,17 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
       definir("municipio", titulo(d.municipio));
       definir("uf", d.uf);
       definir("email", d.email?.toLowerCase(), true);
-      definir("telefone", d.ddd_telefone_1, true);
-      const regime = d.opcao_pelo_mei ? "MEI" : d.opcao_pelo_simples ? "Simples Nacional" : null;
+      definir("telefone", d.telefone, true);
+      const regime = d.mei ? "MEI" : d.simples ? "Simples Nacional" : null;
       definir("regime", regime);
       const avisos = [
-        `Situação na Receita: ${d.descricao_situacao_cadastral ?? "não informada"}`,
+        `Situação na Receita: ${d.situacao ?? "não informada"}`,
         regime ? `regime: ${regime}` : "não optante do Simples: confira o regime",
         "a inscrição estadual não vem nessa consulta",
       ];
-      setConsulta({ estado: "ok", texto: avisos.join(" · "), cnpj });
+      setConsulta({ estado: "ok", texto: avisos.join(" · "), fonte: d.fonte, link: d.link });
     } catch (e) {
-      setConsulta({ estado: "erro", texto: e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Não foi possível consultar agora. Tente de novo." });
+      setConsulta({ estado: "erro", texto: e instanceof Error ? e.message : "Não foi possível consultar agora. Tente de novo." });
     }
   }
 
@@ -82,16 +82,16 @@ export function FormularioCliente({ cliente, equipe }: { cliente?: Cliente; equi
         >
           {consulta.estado === "ok" && <strong>Dados carregados da Receita Federal. </strong>}
           {consulta.texto}
-          {consulta.estado !== "erro" && (
+          {consulta.estado === "ok" && (
             <span className="mt-1 block text-xs opacity-80">
               Fonte: dados públicos do CNPJ (Receita Federal) consultados pela{" "}
               <a
-                href={consulta.cnpj ? `https://brasilapi.com.br/api/cnpj/v1/${consulta.cnpj}` : "https://brasilapi.com.br"}
+                href={consulta.link}
                 target="_blank"
                 rel="noreferrer"
                 className="underline"
               >
-                BrasilAPI
+                {consulta.fonte}
               </a>
               . Confira antes de salvar.
             </span>
