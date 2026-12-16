@@ -53,7 +53,12 @@ export default async function DetalheCliente({ params }: { params: Promise<{ id:
         </Cartao>
 
         <Cartao titulo="Solicitações">
-          <ListaSolicitacoes solicitacoes={(solicitacoes ?? []) as Solicitacao[]} equipe />
+          <ListaSolicitacoes
+            solicitacoes={(solicitacoes ?? []) as Solicitacao[]}
+            equipe
+            nomeCliente={() => cliente.nome_fantasia || cliente.razao_social}
+            telefoneCliente={() => cliente.telefone}
+          />
         </Cartao>
 
         <Cartao titulo="Documentos" descricao="Guias, certidões e arquivos do cliente" className="xl:col-span-2" semEspaco>

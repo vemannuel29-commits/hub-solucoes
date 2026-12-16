@@ -112,6 +112,10 @@ export type Solicitacao = {
   mensagem: string;
   status: StatusSolicitacao;
   resposta: string | null;
+  origem: "portal" | "whatsapp" | "interno";
+  protocolo: string | null;
+  tarefa_id: string | null;
   criado_em: string;
   respondido_em: string | null;
+  fechado_em: string | null;
 };

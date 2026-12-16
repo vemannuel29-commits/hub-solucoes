@@ -50,7 +50,7 @@ export default async function Painel() {
           <Indicador rotulo="Minhas tarefas" valor={minhas.length} icone={UserCheck} detalhe="Atrasadas e próximos 7 dias" />
         </Link>
         <Link href="/app/solicitacoes">
-          <Indicador rotulo="Solicitações abertas" valor={solicitacoes ?? 0} icone={MessagesSquare} tom="verde" detalhe="Aguardando resposta" />
+          <Indicador rotulo="Atendimentos abertos" valor={solicitacoes ?? 0} icone={MessagesSquare} tom="verde" detalhe="Aguardando resposta" />
         </Link>
       </div>
       <Cartao

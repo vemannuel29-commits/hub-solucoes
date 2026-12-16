@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { concluirEmLote } from "./actions";
+import { BotaoWhatsApp } from "@/components/botao-whatsapp";
 import { StatusTarefa } from "@/components/status-tarefa";
 import { Botao, Campo, Cartao, Celula, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCompetencia, formatarData, hojeIso } from "@/lib/formato";
@@ -69,11 +70,11 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const [{ data: tarefas }, { data: equipe }, { data: clientes }] = await Promise.all([
     consulta,
     supabase.from("perfis").select("id, nome").neq("papel", "cliente").order("nome"),
-    supabase.from("clientes").select("id, razao_social, nome_fantasia, cnpj").eq("ativo", true).order("razao_social"),
+    supabase.from("clientes").select("id, razao_social, nome_fantasia, cnpj, telefone").eq("ativo", true).order("razao_social"),
   ]);
   const lista = (tarefas ?? []) as unknown as Linha[];
   const pessoas = (equipe ?? []) as Pick<Perfil, "id" | "nome">[];
-  const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj">[];
+  const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj" | "telefone">[];
   const nomePessoa = new Map(pessoas.map((p) => [p.id, p.nome]));
   const empresa = new Map(empresas.map((c) => [c.id, c]));
 
@@ -259,7 +260,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                     {itens.filter((t) => t.status === "concluida").length}/{itens.length} concluídas
                   </span>
                 </div>
-                <Tabela cabecalho={["", "Cliente", "Competência", "Responsável", "Situação"]}>
+                <Tabela cabecalho={["", "Cliente", "Competência", "Responsável", "Situação", "Contato"]}>
                   {itens.map((t) => {
                     const c = t.cliente_id ? empresa.get(t.cliente_id) : null;
                     return (
@@ -280,6 +281,25 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                         <Celula>{t.responsavel_id ? nomePessoa.get(t.responsavel_id) ?? "-" : <span className="text-slate-400">Sem responsável</span>}</Celula>
                         <Celula>
                           <StatusTarefa tarefa={t} />
+                        </Celula>
+                        <Celula className="whitespace-nowrap">
+                          {c && (
+                            <div className="flex items-center gap-2">
+                              <BotaoWhatsApp
+                                telefone={c.telefone}
+                                rotulo="WhatsApp"
+                                texto={`Olá, ${c.nome_fantasia || c.razao_social}! Referente a ${nome}${
+                                  t.competencia ? ` (competência ${formatarCompetencia(t.competencia)})` : ""
+                                }, com vencimento em ${formatarData(t.vencimento)}: `}
+                              />
+                              <Link
+                                href={`/app/solicitacoes?${new URLSearchParams({ cliente: c.id, tarefa: t.id, assunto: `${nome}${t.competencia ? ` ${formatarCompetencia(t.competencia)}` : ""}` }).toString()}#novo`}
+                                className="text-xs font-medium text-marca-600 hover:underline"
+                              >
+                                Registrar atendimento
+                              </Link>
+                            </div>
+                          )}
                         </Celula>
                       </tr>
                     );

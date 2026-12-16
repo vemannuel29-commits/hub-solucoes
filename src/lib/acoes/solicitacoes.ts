@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { exigirCliente, exigirEquipe } from "@/lib/sessao";
 
 export async function abrirSolicitacao(_estado: string | null, formData: FormData) {
@@ -31,6 +32,31 @@ export async function fecharSolicitacao(formData: FormData) {
   const { supabase } = await exigirEquipe();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("solicitacoes").update({ status: "fechada" }).eq("id", id);
+  const resposta = String(formData.get("resposta") ?? "").trim();
+  await supabase
+    .from("solicitacoes")
+    .update(resposta ? { status: "fechada", resposta, respondido_em: new Date().toISOString() } : { status: "fechada" })
+    .eq("id", id);
   revalidatePath("/app", "layout");
+}
+
+// Atendimento que chegou pelo WhatsApp (ou telefone/presencial), registrado pelo colaborador
+export async function registrarAtendimento(formData: FormData) {
+  const { supabase } = await exigirEquipe();
+  const clienteId = String(formData.get("cliente_id") ?? "");
+  const assunto = String(formData.get("assunto") ?? "").trim();
+  const mensagem = String(formData.get("mensagem") ?? "").trim();
+  const tarefaId = String(formData.get("tarefa_id") ?? "") || null;
+  const encerrar = formData.get("encerrar") === "1";
+  if (!clienteId || !assunto || !mensagem) redirect("/app/solicitacoes?erro=Preencha cliente, assunto e o que foi tratado.");
+  const { data, error } = await supabase
+    .from("solicitacoes")
+    .insert({ cliente_id: clienteId, assunto, mensagem, origem: "whatsapp", tarefa_id: tarefaId, status: encerrar ? "fechada" : "aberta" })
+    .select("protocolo")
+    .single();
+  if (error) redirect(`/app/solicitacoes?erro=${encodeURIComponent("Não foi possível registrar o atendimento.")}`);
+  revalidatePath("/app", "layout");
+  redirect(
+    `/app/solicitacoes?ok=${encodeURIComponent(data?.protocolo ? `Atendimento encerrado. Protocolo ${data.protocolo}.` : "Atendimento registrado.")}`,
+  );
 }
