@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { alternarAtivo, definirSenha, vincularEmpresa } from "./actions";
 import { FormularioUsuario } from "./formulario";
-import { Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
+import { Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo, estiloBotaoLink } from "@/components/ui";
 import { exigirGestor } from "@/lib/sessao";
 import { NOME_PAPEL, type Cliente, type Perfil } from "@/lib/tipos";
 
@@ -20,7 +21,16 @@ export default async function Usuarios() {
 
   return (
     <>
-      <Titulo subtitulo="Equipe do escritório e acessos dos clientes ao portal">Usuários</Titulo>
+      <Titulo
+        subtitulo="Equipe do escritório e acessos dos clientes ao portal"
+        acao={
+          <Link href="/app/usuarios/transferir" className={estiloBotaoLink}>
+            Transferir carteira
+          </Link>
+        }
+      >
+        Usuários
+      </Titulo>
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <Cartao semEspaco>
           <Tabela cabecalho={["Nome", "E-mail", "Perfil", "Empresas (cliente)", "Situação"]}>
