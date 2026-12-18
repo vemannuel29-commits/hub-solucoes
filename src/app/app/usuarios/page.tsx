@@ -143,8 +143,14 @@ export default async function Usuarios() {
                 <div>
                   <Etiqueta cor={COR_PAPEL[p.papel]}>{NOME_PAPEL[p.papel]}</Etiqueta>
                 </div>
-                <p className="text-sm tabular-nums text-slate-700 lg:text-right">{nClientes.get(p.id) ?? 0}</p>
-                <p className="text-sm tabular-nums text-slate-700 lg:text-right">{nAbertas.get(p.id) ?? 0}</p>
+                <p className="text-sm tabular-nums text-slate-700 lg:text-right">
+                  <span className="text-xs text-slate-400 lg:hidden">Clientes: </span>
+                  {nClientes.get(p.id) ?? 0}
+                </p>
+                <p className="text-sm tabular-nums text-slate-700 lg:text-right">
+                  <span className="text-xs text-slate-400 lg:hidden">Tarefas abertas: </span>
+                  {nAbertas.get(p.id) ?? 0}
+                </p>
                 <div>{p.ativo ? <Etiqueta cor="verde">Ativo</Etiqueta> : <Etiqueta>Bloqueado</Etiqueta>}</div>
                 <ChevronDown className="hidden h-4 w-4 text-slate-400 transition group-open:rotate-180 lg:block" />
               </summary>
