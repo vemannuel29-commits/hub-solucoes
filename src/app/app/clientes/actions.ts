@@ -43,7 +43,8 @@ export async function criarCliente(_estado: string | null, formData: FormData) {
   const { data, error } = await supabase.from("clientes").insert(dados).select("id").single();
   if (error) return error.code === "23505" ? "Já existe cliente com esse CNPJ." : "Não foi possível salvar o cliente.";
   revalidatePath("/app/clientes");
-  redirect(`/app/clientes/${data.id}`);
+  // Próximo passo do cadastro: escolher as obrigações do cliente
+  redirect(`/app/clientes/${data.id}?aba=obrigacoes&novo=1`);
 }
 
 export async function atualizarCliente(_estado: string | null, formData: FormData) {
@@ -84,6 +85,8 @@ export async function salvarObrigacoesCliente(formData: FormData) {
   }));
   const { error } = await supabase.from("cliente_obrigacoes").upsert(linhas);
   revalidatePath(`/app/clientes/${clienteId}`);
+  if (!error && formData.get("novo") === "1")
+    redirect(`/app/clientes/${clienteId}?ok=${encodeURIComponent(`Cliente cadastrado com ${marcadas.size} obrigações. As tarefas serão geradas automaticamente a cada competência.`)}`);
   redirect(`/app/clientes/${clienteId}?aba=obrigacoes&${error ? "erro=Não foi possível salvar." : "ok=Obrigações do cliente salvas."}`);
 }
 

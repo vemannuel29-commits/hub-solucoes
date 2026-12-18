@@ -79,6 +79,8 @@ export type Obrigacao = {
   regimes: Regime[];
   dia_vencimento: number;
   meta_dias: number;
+  meses_apos: number;
+  dia_util: boolean;
   ajuste_dia_util: "antecipa" | "prorroga" | "nenhum";
   mes_seguinte: boolean;
   ativo: boolean;
@@ -126,3 +128,11 @@ export type Solicitacao = {
   fechado_em: string | null;
 };
 export const TIPOS_CERTIFICADO = ["e-CNPJ A1", "e-CNPJ A3", "e-CPF A1", "e-CPF A3"] as const;
+
+const MESES_APOS = ["do próprio mês", "do mês seguinte", "do 2º mês seguinte", "do 3º mês seguinte"];
+// Texto do prazo, ex.: "Dia 20 do mês seguinte" ou "10º dia útil do 2º mês seguinte"
+export function descreverPrazo(o: Pick<Obrigacao, "dia_vencimento" | "dia_util" | "meses_apos">) {
+  const mes = MESES_APOS[o.meses_apos ?? 1] ?? "do mês seguinte";
+  return o.dia_util ? `${o.dia_vencimento}º dia útil ${mes}` : `Dia ${o.dia_vencimento} ${mes}`;
+}
+export const NOME_AJUSTE = { antecipa: "Antecipa se não for dia útil", prorroga: "Prorroga se não for dia útil", nenhum: "Sem ajuste" } as const;

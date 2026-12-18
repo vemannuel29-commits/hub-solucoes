@@ -6,36 +6,57 @@ import { baixarPeloDrive } from "@/lib/drive/baixa";
 import { exigirGestor } from "@/lib/sessao";
 import { DEPARTAMENTOS, REGIMES, type Departamento, type Regime } from "@/lib/tipos";
 
-export async function criarObrigacao(formData: FormData) {
-  const { supabase } = await exigirGestor();
+// Lê e valida os campos do formulário (novo ou edição)
+function lerCampos(formData: FormData) {
   const nome = String(formData.get("nome") ?? "").trim();
   const departamento = String(formData.get("departamento") ?? "") as Departamento;
   const regimes = formData.getAll("regimes").map(String).filter((r): r is Regime => REGIMES.includes(r as Regime));
   const dia = Number(formData.get("dia_vencimento"));
-  if (!nome || !DEPARTAMENTOS.includes(departamento) || regimes.length === 0 || !(dia >= 1 && dia <= 31)) {
-    redirect("/app/obrigacoes?erro=Preencha nome, departamento, ao menos um regime e o dia (1 a 31).");
-  }
-  await supabase.from("obrigacoes").insert({
-    nome,
-    departamento,
-    regimes,
-    dia_vencimento: dia,
-    mes_seguinte: formData.get("mes_seguinte") === "on",
-  });
-  revalidatePath("/app/obrigacoes");
-  redirect("/app/obrigacoes");
+  const diaUtil = formData.get("tipo_prazo") === "util";
+  const mesesApos = Number(formData.get("meses_apos") ?? 1);
+  const meta = Number(formData.get("meta_dias") ?? 0);
+  const ajusteBruto = String(formData.get("ajuste_dia_util") ?? "antecipa");
+  const ajuste = ["antecipa", "prorroga", "nenhum"].includes(ajusteBruto) ? ajusteBruto : "antecipa";
+  const palavras = String(formData.get("palavras") ?? "")
+    .split(/[,;]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const valido =
+    nome && DEPARTAMENTOS.includes(departamento) && regimes.length > 0 && dia >= 1 && dia <= (diaUtil ? 23 : 31) && mesesApos >= 0 && mesesApos <= 3 && meta >= 0 && meta <= 31;
+  return {
+    valido,
+    dados: {
+      nome,
+      departamento,
+      regimes,
+      dia_vencimento: dia,
+      dia_util: diaUtil,
+      meses_apos: mesesApos,
+      mes_seguinte: mesesApos >= 1,
+      meta_dias: meta,
+      ajuste_dia_util: ajuste,
+      palavras_drive: palavras,
+    },
+  };
 }
 
-export async function alterarDia(formData: FormData) {
+export async function criarObrigacao(formData: FormData) {
+  const { supabase } = await exigirGestor();
+  const { valido, dados } = lerCampos(formData);
+  if (!valido) redirect("/app/obrigacoes?erro=Preencha nome, departamento, ao menos um regime e um prazo válido.#nova");
+  const { error } = await supabase.from("obrigacoes").insert(dados);
+  revalidatePath("/app/obrigacoes");
+  redirect(`/app/obrigacoes?${error ? "erro=Não foi possível criar (nome repetido?)." : `ok=${encodeURIComponent(`Obrigação ${dados.nome} criada.`)}`}`);
+}
+
+export async function salvarObrigacao(formData: FormData) {
   const { supabase } = await exigirGestor();
   const id = String(formData.get("id") ?? "");
-  const dia = Number(formData.get("dia_vencimento"));
-  const meta = Number(formData.get("meta_dias") ?? 0);
-  if (!id || !(dia >= 1 && dia <= 31) || !(meta >= 0 && meta <= 31)) return;
-  const ajuste = String(formData.get("ajuste_dia_util") ?? "antecipa");
-  const valido = ["antecipa", "prorroga", "nenhum"].includes(ajuste) ? ajuste : "antecipa";
-  await supabase.from("obrigacoes").update({ dia_vencimento: dia, meta_dias: meta, ajuste_dia_util: valido }).eq("id", id);
+  const { valido, dados } = lerCampos(formData);
+  if (!id || !valido) redirect("/app/obrigacoes?erro=Confira os campos: nome, ao menos um regime e prazo válido.");
+  const { error } = await supabase.from("obrigacoes").update(dados).eq("id", id);
   revalidatePath("/app/obrigacoes");
+  redirect(`/app/obrigacoes?${error ? "erro=Não foi possível salvar." : `ok=${encodeURIComponent(`${dados.nome} salva. Vale para as próximas competências geradas.`)}`}`);
 }
 
 export async function alternarObrigacao(formData: FormData) {
@@ -43,18 +64,6 @@ export async function alternarObrigacao(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const ativo = formData.get("ativo") === "true";
   await supabase.from("obrigacoes").update({ ativo: !ativo }).eq("id", id);
-  revalidatePath("/app/obrigacoes");
-}
-
-export async function salvarPalavrasDrive(formData: FormData) {
-  const { supabase } = await exigirGestor();
-  const id = String(formData.get("id") ?? "");
-  const palavras = String(formData.get("palavras") ?? "")
-    .split(/[,;]/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (!id) return;
-  await supabase.from("obrigacoes").update({ palavras_drive: palavras }).eq("id", id);
   revalidatePath("/app/obrigacoes");
 }
 
