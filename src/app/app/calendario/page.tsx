@@ -9,17 +9,50 @@ import { exigirEquipe } from "@/lib/sessao";
 import { DEPARTAMENTOS, NOME_DEPARTAMENTO, type Cliente, type Perfil, type Tarefa } from "@/lib/tipos";
 
 type Filtros = { [chave: string]: string | undefined };
-type Linha = Pick<Tarefa, "id" | "titulo" | "vencimento" | "status" | "cliente_id" | "responsavel_id" | "competencia" | "arquivo_url" | "arquivo_nome"> & {
+type Linha = Pick<Tarefa, "id" | "titulo" | "vencimento" | "status" | "cliente_id" | "responsavel_id" | "competencia" | "arquivo_url" | "arquivo_nome" | "concluida_em"> & {
   obrigacao_id: string | null;
-  obrigacoes: { nome: string } | null;
+  obrigacoes: { nome: string; meta_dias: number } | null;
+  ref: string; // data usada no calendário (vencimento ou meta interna)
 };
+type Situacao = "fora" | "hoje" | "dentro" | "ok" | "okAtraso";
+const SITUACOES: { chave: Situacao; rotulo: string; bolinha: string }[] = [
+  { chave: "fora", rotulo: "Fora do prazo", bolinha: "bg-red-600 text-white" },
+  { chave: "hoje", rotulo: "Vence hoje", bolinha: "bg-amber-400 text-amber-950" },
+  { chave: "dentro", rotulo: "Dentro do prazo", bolinha: "bg-slate-300 text-slate-800" },
+  { chave: "ok", rotulo: "Concluído no prazo", bolinha: "bg-emerald-300 text-emerald-950" },
+  { chave: "okAtraso", rotulo: "Concluído fora do prazo", bolinha: "bg-rose-300 text-rose-950" },
+];
+const BOLINHA = Object.fromEntries(SITUACOES.map((x) => [x.chave, x.bolinha])) as Record<Situacao, string>;
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const aberta = (t: Pick<Tarefa, "status">) => t.status === "pendente" || t.status === "em_andamento";
+function situacao(t: Linha, hoje: string): Situacao {
+  if (t.status === "concluida") return t.concluida_em && t.concluida_em.slice(0, 10) > t.ref ? "okAtraso" : "ok";
+  return t.ref < hoje ? "fora" : t.ref === hoje ? "hoje" : "dentro";
+}
+function contar(lista: Linha[], hoje: string) {
+  const c: Record<Situacao, number> = { fora: 0, hoje: 0, dentro: 0, ok: 0, okAtraso: 0 };
+  for (const t of lista) c[situacao(t, hoje)]++;
+  return c;
+}
 
 function iso(d: Date) {
   return d.toISOString().slice(0, 10);
+}
+function menosDias(data: string, n: number) {
+  const d = new Date(`${data}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  // Meta que cai no fim de semana volta para a sexta-feira
+  if (n > 0) while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  return iso(d);
+}
+function Bolinha({ n, sit, titulo }: { n: number; sit: Situacao; titulo?: string }) {
+  return (
+    <span title={titulo} className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${BOLINHA[sit]}`}>
+      {n > 99 ? "99+" : n}
+    </span>
+  );
 }
 function deslocarMes(mes: string, n: number) {
   const d = new Date(`${mes}-01T00:00:00Z`);
@@ -37,12 +70,24 @@ function agrupar(lista: Linha[]) {
   return [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
 }
 
+// Agrupa por obrigação (Por atividade) ou por cliente
+function agruparLista(lista: Linha[], porCliente: boolean, empresa: Map<string, { razao_social: string }>) {
+  const grupos = new Map<string, Linha[]>();
+  for (const t of lista) {
+    const nome = porCliente ? (t.cliente_id ? empresa.get(t.cliente_id)?.razao_social ?? "Cliente" : "Interna") : t.obrigacoes?.nome ?? t.titulo;
+    grupos.set(nome, [...(grupos.get(nome) ?? []), t]);
+  }
+  return [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
+}
+
 export default async function Calendario({ searchParams }: { searchParams: Promise<Filtros> }) {
   const filtros = await searchParams;
   const { supabase } = await exigirEquipe();
   const hoje = hojeIso();
   const mes = filtros.mes && /^\d{4}-\d{2}$/.test(filtros.mes) ? filtros.mes : hoje.slice(0, 7);
   const ocultarConcluidas = filtros.ocultar === "1";
+  const modoMeta = filtros.data === "meta";
+  const listaPorCliente = filtros.lista === "cliente";
 
   // Grade de semanas completas (domingo a sábado) que cobre o mês
   const primeiro = new Date(`${mes}-01T00:00:00Z`);
@@ -57,9 +102,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   let consulta = supabase
     .from("tarefas")
-    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, obrigacao_id, obrigacoes(nome)")
+    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, concluida_em, obrigacao_id, obrigacoes(nome, meta_dias)")
     .gte("vencimento", dias[0])
-    .lte("vencimento", dias[dias.length - 1])
+    .lte("vencimento", modoMeta ? menosDias(dias[dias.length - 1], -40) : dias[dias.length - 1])
     .neq("status", "cancelada")
     .order("vencimento")
     .limit(3000);
@@ -68,32 +113,50 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   if (filtros.cliente) consulta = consulta.eq("cliente_id", filtros.cliente);
   if (filtros.departamento) consulta = consulta.eq("departamento", filtros.departamento);
 
-  const [{ data: tarefas }, { data: equipe }, { data: clientes }] = await Promise.all([
+  // Pendências de meses anteriores (em aberto, vencidas antes do mês exibido)
+  let anteriores = supabase
+    .from("tarefas")
+    .select("id, titulo, vencimento, status, cliente_id, responsavel_id, competencia, arquivo_url, arquivo_nome, concluida_em, obrigacao_id, obrigacoes(nome, meta_dias)")
+    .lt("vencimento", `${mes}-01`)
+    .in("status", ["pendente", "em_andamento"])
+    .order("vencimento")
+    .limit(2000);
+  if (filtros.responsavel) anteriores = anteriores.eq("responsavel_id", filtros.responsavel);
+  if (filtros.cliente) anteriores = anteriores.eq("cliente_id", filtros.cliente);
+  if (filtros.departamento) anteriores = anteriores.eq("departamento", filtros.departamento);
+
+  const [{ data: tarefas }, { data: atrasadasAntes }, { data: equipe }, { data: clientes }] = await Promise.all([
     consulta,
+    anteriores,
     supabase.from("perfis").select("id, nome").neq("papel", "cliente").order("nome"),
     supabase.from("clientes").select("id, razao_social, nome_fantasia, cnpj, telefone").eq("ativo", true).order("razao_social"),
   ]);
-  const lista = (tarefas ?? []) as unknown as Linha[];
+  const comRef = (t: Linha): Linha => ({ ...t, ref: modoMeta && t.obrigacoes?.meta_dias ? menosDias(t.vencimento, t.obrigacoes.meta_dias) : t.vencimento });
+  const lista = ((tarefas ?? []) as unknown as Linha[]).map(comRef).filter((t) => t.ref >= dias[0] && t.ref <= dias[dias.length - 1]);
+  const pendAnteriores = ((atrasadasAntes ?? []) as unknown as Linha[]).map(comRef);
   const pessoas = (equipe ?? []) as Pick<Perfil, "id" | "nome">[];
   const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj" | "telefone">[];
   const nomePessoa = new Map(pessoas.map((p) => [p.id, p.nome]));
   const empresa = new Map(empresas.map((c) => [c.id, c]));
 
   const porDia = new Map<string, Linha[]>();
-  for (const t of lista) porDia.set(t.vencimento, [...(porDia.get(t.vencimento) ?? []), t]);
+  for (const t of lista) porDia.set(t.ref, [...(porDia.get(t.ref) ?? []), t]);
 
   // Mantém os filtros ao navegar
   const base = new URLSearchParams();
-  for (const k of ["responsavel", "cliente", "departamento", "ocultar", "visao"]) if (filtros[k]) base.set(k, filtros[k]!);
+  for (const k of ["responsavel", "cliente", "departamento", "ocultar", "visao", "data", "lista"]) if (filtros[k]) base.set(k, filtros[k]!);
   const link = (extra: Record<string, string>) => {
     const p = new URLSearchParams(base);
-    for (const [k, v] of Object.entries(extra)) p.set(k, v);
+    for (const [k, v] of Object.entries(extra)) {
+      if (v) p.set(k, v);
+      else p.delete(k);
+    }
     return `/app/calendario?${p.toString()}`;
   };
 
   const diaSel = filtros.dia && porDia.has(filtros.dia) ? filtros.dia : null;
   const [ano, m] = mes.split("-").map(Number);
-  const doMes = lista.filter((t) => t.vencimento.startsWith(mes));
+  const doMes = lista.filter((t) => t.ref.startsWith(mes));
   const feitas = doMes.filter((t) => t.status === "concluida").length;
   const porCliente = filtros.visao === "clientes";
 
@@ -117,11 +180,11 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Titulo subtitulo="Vencimentos das obrigações por dia. Clique em um dia para ver os clientes.">Calendário</Titulo>
+      <Titulo subtitulo="Obrigações do mês por situação. Clique em um dia para ver os clientes e concluir em lote.">Calendário</Titulo>
       {filtros.aviso && <Aviso>{filtros.aviso}</Aviso>}
 
       <Cartao className="mb-6">
-        <form className="grid grid-cols-2 items-end gap-3 md:grid-cols-5">
+        <form className="grid grid-cols-2 items-end gap-3 md:grid-cols-4">
           <input type="hidden" name="mes" value={mes} />
           <Campo rotulo="Cliente">
             <Selecao name="cliente" defaultValue={filtros.cliente ?? ""}>
@@ -153,10 +216,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               ))}
             </Selecao>
           </Campo>
-          <label className="flex h-10 items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" name="ocultar" value="1" defaultChecked={ocultarConcluidas} className="h-4 w-4 accent-marca-600" />
-            Ocultar concluídas
-          </label>
+          {ocultarConcluidas && <input type="hidden" name="ocultar" value="1" />}
+          {modoMeta && <input type="hidden" name="data" value="meta" />}
+          {listaPorCliente && <input type="hidden" name="lista" value="cliente" />}
           <Botao type="submit" variante="secundario">
             Filtrar
           </Botao>
@@ -258,113 +320,189 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
       )}
 
       {!porCliente && (
-      <Cartao semEspaco className="mb-6">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Link href={link({ mes: deslocarMes(mes, -1) })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Mês anterior">
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
-            <h2 className="w-44 text-center text-base font-semibold text-slate-900">
-              {MESES[m - 1]} {ano}
-            </h2>
-            <Link href={link({ mes: deslocarMes(mes, 1) })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Próximo mês">
-              <ChevronRight className="h-5 w-5" />
-            </Link>
-            {mes !== hoje.slice(0, 7) && (
-              <Link href={link({ mes: hoje.slice(0, 7) })} className="ml-2 text-sm font-medium text-marca-600 hover:text-marca-700">
-                Hoje
-              </Link>
-            )}
-          </div>
-          <p className="text-sm text-slate-500">
-            <span className="font-semibold text-slate-900">{feitas}</span> de {doMes.length} concluídas no mês
-          </p>
-        </div>
-        <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          {SEMANA.map((s) => (
-            <div key={s} className="py-2">
-              {s}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {dias.map((dia) => {
-            const doDia = porDia.get(dia) ?? [];
-            const grupos = agrupar(doDia);
-            const foraDoMes = !dia.startsWith(mes);
-            const selecionado = dia === diaSel;
-            const conteudo = (
-              <>
-                <div className="mb-1 flex items-center justify-between">
-                  <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
-                      dia === hoje ? "bg-marca-600 text-white" : foraDoMes ? "text-slate-300" : "text-slate-600"
-                    }`}
-                  >
-                    {Number(dia.slice(8))}
-                  </span>
-                  {doDia.length > 0 && (
-                    <span className="text-[10px] tabular-nums text-slate-400">
-                      {doDia.filter((t) => t.status === "concluida").length}/{doDia.length}
-                    </span>
-                  )}
-                </div>
-                <div className="space-y-0.5">
-                  {grupos.slice(0, 3).map(([nome, itens]) => {
-                    const abertas = itens.filter(aberta).length;
-                    const concluidas = itens.length - abertas;
-                    const atrasado = abertas > 0 && dia < hoje;
-                    return (
-                      <div key={nome} className="flex items-center gap-1 text-[11px] leading-5">
-                        {abertas > 0 && (
-                          <span
-                            className={`min-w-5 rounded-full px-1 text-center font-semibold tabular-nums ${
-                              atrasado ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {abertas}
-                          </span>
-                        )}
-                        {concluidas > 0 && (
-                          <span className="min-w-5 rounded-full bg-emerald-100 px-1 text-center font-semibold tabular-nums text-emerald-700">
-                            {concluidas}
-                          </span>
-                        )}
-                        <span className="truncate text-slate-600">{nome}</span>
-                      </div>
-                    );
-                  })}
-                  {grupos.length > 3 && <p className="text-[11px] font-medium text-marca-600">+{grupos.length - 3} obrigações</p>}
-                </div>
-              </>
-            );
-            const classe = `min-h-28 border-b border-r border-slate-100 p-1.5 md:p-2 ${foraDoMes ? "bg-slate-50/60" : "bg-white"} ${
-              selecionado ? "ring-2 ring-inset ring-marca-500" : ""
-            }`;
-            return doDia.length > 0 ? (
-              <Link key={dia} href={`${link({ mes, dia })}#dia`} scroll={false} className={`${classe} block transition hover:bg-marca-50/50`}>
-                {conteudo}
-              </Link>
-            ) : (
-              <div key={dia} className={classe}>
-                {conteudo}
+        <div className="mb-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <Cartao semEspaco>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <div className="flex items-center gap-1">
+                <Link href={link({ mes: deslocarMes(mes, -1), dia: "" })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Mês anterior">
+                  <ChevronLeft className="h-5 w-5" />
+                </Link>
+                <h2 className="w-36 text-center text-base font-semibold text-slate-900">
+                  {MESES[m - 1].slice(0, 3)}/{ano}
+                </h2>
+                <Link href={link({ mes: deslocarMes(mes, 1), dia: "" })} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Próximo mês">
+                  <ChevronRight className="h-5 w-5" />
+                </Link>
+                {mes !== hoje.slice(0, 7) && (
+                  <Link href={link({ mes: hoje.slice(0, 7), dia: "" })} className="ml-1 text-sm font-medium text-marca-600 hover:text-marca-700">
+                    Hoje
+                  </Link>
+                )}
               </div>
-            );
-          })}
+              <div className="inline-flex rounded-full bg-slate-100 p-0.5 text-xs font-medium">
+                <Link href={link({ mes, data: "meta", dia: "" })} className={`rounded-full px-3 py-1.5 ${modoMeta ? "bg-white text-marca-700 shadow-sm" : "text-slate-500"}`}>
+                  Meta interna
+                </Link>
+                <Link href={link({ mes, data: "", dia: "" })} className={`rounded-full px-3 py-1.5 ${!modoMeta ? "bg-white text-marca-700 shadow-sm" : "text-slate-500"}`}>
+                  Vencimento
+                </Link>
+              </div>
+              <Link href={link({ mes, ocultar: ocultarConcluidas ? "" : "1" })} className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                <span className={`relative h-5 w-9 rounded-full transition ${!ocultarConcluidas ? "bg-marca-600" : "bg-slate-300"}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${!ocultarConcluidas ? "left-[18px]" : "left-0.5"}`} />
+                </span>
+                Exibir concluídos
+              </Link>
+            </div>
+            <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              {SEMANA.map((d) => (
+                <div key={d} className="py-2">
+                  {d}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {dias.map((dia, i) => {
+                const doDia = porDia.get(dia) ?? [];
+                const c = contar(doDia, hoje);
+                const foraDoMes = !dia.startsWith(mes);
+                const fimDeSemana = i % 7 === 0 || i % 7 === 6;
+                const selecionado = dia === diaSel;
+                const conteudo = (
+                  <>
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
+                        dia === hoje ? "bg-marca-600 text-white" : foraDoMes ? "text-slate-300" : "text-slate-700"
+                      }`}
+                    >
+                      {Number(dia.slice(8))}
+                    </span>
+                    <div className="mt-1 flex flex-wrap gap-0.5">
+                      {SITUACOES.map((x) => (c[x.chave] > 0 ? <Bolinha key={x.chave} n={c[x.chave]} sit={x.chave} titulo={x.rotulo} /> : null))}
+                    </div>
+                  </>
+                );
+                const classe = `min-h-20 border-b border-r border-slate-100 p-1.5 ${foraDoMes || fimDeSemana ? "bg-slate-50/70" : "bg-white"} ${
+                  selecionado ? "bg-marca-50 ring-2 ring-inset ring-marca-500" : ""
+                }`;
+                return doDia.length > 0 ? (
+                  <Link key={dia} href={`${link({ mes, dia })}#dia`} scroll={false} className={`${classe} block transition hover:bg-marca-50/60`}>
+                    {conteudo}
+                  </Link>
+                ) : (
+                  <div key={dia} className={classe}>
+                    {conteudo}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 px-4 py-3 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-semibold text-slate-600">Em aberto</span>
+                {SITUACOES.slice(0, 3).map((x) => (
+                  <span key={x.chave} className="flex items-center gap-1.5">
+                    <span className={`h-2.5 w-2.5 rounded-full ${x.bolinha}`} /> {x.rotulo}
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-semibold text-slate-600">Concluído</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" /> Dentro do prazo</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-rose-300" /> Fora do prazo</span>
+              </div>
+              {modoMeta && <p className="w-full">Meta interna = vencimento menos os dias definidos em Obrigações (se cair no fim de semana, volta para sexta).</p>}
+            </div>
+          </Cartao>
+
+          <Cartao semEspaco>
+            <div className="flex gap-1 border-b border-slate-100 px-4">
+              {[
+                ["", "Por atividade"],
+                ["cliente", "Por cliente"],
+              ].map(([v, r]) => (
+                <Link
+                  key={r}
+                  href={link({ mes, lista: v })}
+                  scroll={false}
+                  className={`border-b-2 px-3 py-3 text-sm font-medium ${(v === "cliente") === listaPorCliente ? "border-marca-600 text-marca-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+                >
+                  {r}
+                </Link>
+              ))}
+            </div>
+            <div className="max-h-[46rem] overflow-y-auto">
+              {pendAnteriores.length > 0 && (
+                <details className="border-b border-slate-100">
+                  <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                    Meses anteriores
+                    <Bolinha n={pendAnteriores.length} sit="fora" />
+                  </summary>
+                  <ul className="space-y-1.5 px-4 pb-3">
+                    {agruparLista(pendAnteriores, listaPorCliente, empresa).map(([nome, itens]) => (
+                      <li key={nome} className="flex items-center gap-2 text-xs text-slate-700">
+                        <Bolinha n={itens.length} sit="fora" />
+                        <span className="truncate">{nome}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {[...porDia.entries()]
+                .filter(([d]) => d.startsWith(mes))
+                .sort((a, b) => a[0].localeCompare(b[0]))
+                .map(([d, itens]) => {
+                  const abertos = itens.filter(aberta);
+                  const feitosDia = itens.filter((t) => !aberta(t));
+                  const data = new Date(`${d}T12:00:00Z`);
+                  return (
+                    <div key={d} className={`border-b border-slate-100 px-4 py-3 ${d === diaSel ? "bg-marca-50/60" : ""}`}>
+                      <Link href={`${link({ mes, dia: d })}#dia`} scroll={false} className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-800 hover:text-marca-700">
+                        <span>
+                          {SEMANA[data.getUTCDay()].toUpperCase()}, {formatarData(d)}
+                        </span>
+                        <span className="text-xs font-medium tabular-nums text-slate-500">
+                          ✓ {feitosDia.length}/{itens.length}
+                        </span>
+                      </Link>
+                      <ul className="space-y-1.5">
+                        {agruparLista(abertos, listaPorCliente, empresa).map(([nome, grupo]) => (
+                          <li key={nome} className="flex items-center gap-2 text-xs text-slate-700">
+                            <Bolinha n={grupo.length} sit={situacao(grupo[0], hoje)} />
+                            <span className="truncate">{nome}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {feitosDia.length > 0 && (
+                        <>
+                          <p className="mt-2 mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Concluído</p>
+                          <ul className="space-y-1.5">
+                            {agruparLista(feitosDia, listaPorCliente, empresa).map(([nome, grupo]) => {
+                              const atraso = grupo.filter((t) => situacao(t, hoje) === "okAtraso").length;
+                              return (
+                                <li key={nome} className="flex items-center gap-2 text-xs text-slate-500">
+                                  {grupo.length - atraso > 0 && <Bolinha n={grupo.length - atraso} sit="ok" />}
+                                  {atraso > 0 && <Bolinha n={atraso} sit="okAtraso" />}
+                                  <span className="truncate">{nome}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              {doMes.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">Nenhuma obrigação neste mês.</p>}
+            </div>
+          </Cartao>
         </div>
-        <div className="flex flex-wrap gap-4 px-5 py-3 text-xs text-slate-500">
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-400" /> Atrasadas</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> A fazer</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Concluídas</span>
-        </div>
-      </Cartao>
       )}
 
       {diaSel && (
         <form action={concluirEmLote} id="dia" className="scroll-mt-6">
           <input type="hidden" name="volta" value={link({ mes, dia: diaSel })} />
           <Cartao
-            titulo={`Vencimentos de ${formatarData(diaSel)}`}
+            titulo={`${modoMeta ? "Meta interna de" : "Vencimentos de"} ${formatarData(diaSel)}`}
             descricao="Marque os clientes já entregues e conclua de uma vez"
             acao={<Botao type="submit">Concluir selecionadas</Botao>}
             semEspaco
@@ -377,7 +515,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                     {itens.filter((t) => t.status === "concluida").length}/{itens.length} concluídas
                   </span>
                 </div>
-                <Tabela cabecalho={["", "Cliente", "Competência", "Responsável", "Situação", "Contato"]}>
+                <Tabela cabecalho={["", "Cliente", "Competência", "Vencimento", "Responsável", "Situação", "Contato"]}>
                   {itens.map((t) => {
                     const c = t.cliente_id ? empresa.get(t.cliente_id) : null;
                     return (
@@ -395,6 +533,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                           )}
                         </Celula>
                         <Celula className="tabular-nums">{t.competencia ? formatarCompetencia(t.competencia) : "-"}</Celula>
+                        <Celula className="tabular-nums">{formatarData(t.vencimento)}</Celula>
                         <Celula>{t.responsavel_id ? nomePessoa.get(t.responsavel_id) ?? "-" : <span className="text-slate-400">Sem responsável</span>}</Celula>
                         <Celula>
                           <div className="flex items-center gap-2">

@@ -36,6 +36,9 @@ export default async function Obrigacoes({ searchParams }: { searchParams: Promi
                     <input type="hidden" name="id" value={o.id} />
                     dia
                     <Entrada type="number" name="dia_vencimento" min={1} max={31} defaultValue={o.dia_vencimento} className="h-8 w-16" />
+                    <span className="text-xs">· meta</span>
+                    <Entrada type="number" name="meta_dias" min={0} max={31} defaultValue={o.meta_dias ?? 0} className="h-8 w-14" title="Meta interna: dias antes do vencimento" />
+                    <span className="text-xs">dias antes</span>
                     <button className="text-xs font-medium text-marca-600 hover:underline">Salvar</button>
                   </form>
                   <p className="text-xs text-slate-500">{o.mes_seguinte ? "do mês seguinte" : "do próprio mês"}</p>

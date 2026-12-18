@@ -78,6 +78,7 @@ export type Obrigacao = {
   departamento: Departamento;
   regimes: Regime[];
   dia_vencimento: number;
+  meta_dias: number;
   mes_seguinte: boolean;
   ativo: boolean;
   palavras_drive: string[];
