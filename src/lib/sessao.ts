@@ -40,6 +40,12 @@ export async function exigirCliente() {
   return sessao;
 }
 
+// Portal: o cliente vê as próprias empresas; a equipe pode abrir em modo de pré-visualização
+export async function exigirPortal() {
+  const sessao = await exigirLogin();
+  return { ...sessao, previa: sessao.perfil.papel !== "cliente" };
+}
+
 export function ehGestor(perfil: Perfil) {
   return perfil.papel === "socio" || perfil.papel === "gestor";
 }

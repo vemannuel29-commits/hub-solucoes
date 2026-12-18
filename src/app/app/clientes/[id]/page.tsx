@@ -58,7 +58,14 @@ export default async function DetalheCliente({
 
   return (
     <>
-      <Titulo subtitulo={`${formatarCnpj(cliente.cnpj)} · ${cliente.regime}${cliente.municipio ? ` · ${cliente.municipio}/${cliente.uf}` : ""}`}>
+      <Titulo
+        subtitulo={`${formatarCnpj(cliente.cnpj)} · ${cliente.regime}${cliente.municipio ? ` · ${cliente.municipio}/${cliente.uf}` : ""}`}
+        acao={
+          <Link href={`/portal?ver=${id}`} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Ver portal do cliente
+          </Link>
+        }
+      >
         {cliente.nome_fantasia || cliente.razao_social}
       </Titulo>
       {ok && <Aviso tipo="ok">{ok}</Aviso>}
