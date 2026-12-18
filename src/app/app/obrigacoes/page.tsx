@@ -114,7 +114,7 @@ export default async function Obrigacoes({ searchParams }: { searchParams: Promi
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Indicador rotulo="Obrigações ativas" valor={ativas.length} icone={ListChecks} detalhe={`${obrigacoes.length - ativas.length} inativas`} />
         <Indicador rotulo="Clientes ativos" valor={clientes ?? 0} icone={Users} tom="verde" detalhe="Ajuste por cliente na aba Obrigações do cadastro" />
-        <Indicador rotulo="Dias não úteis" valor="Automático" icone={CalendarClock} tom="ambar" detalhe="Feriados nacionais, Carnaval, Sexta Santa, Corpus Christi e 19/10" />
+        <Indicador rotulo="Ajuste de dias não úteis" valor="Ativo" icone={CalendarClock} tom="ambar" detalhe="Feriados nacionais, Carnaval, Sexta Santa, Corpus Christi e 19/10" />
       </div>
 
       <div className="flex flex-col gap-6">
