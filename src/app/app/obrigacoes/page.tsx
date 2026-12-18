@@ -39,9 +39,16 @@ export default async function Obrigacoes({ searchParams }: { searchParams: Promi
                     <span className="text-xs">· meta</span>
                     <Entrada type="number" name="meta_dias" min={0} max={31} defaultValue={o.meta_dias ?? 0} className="h-8 w-14" title="Meta interna: dias antes do vencimento" />
                     <span className="text-xs">dias antes</span>
+                    <select name="ajuste_dia_util" defaultValue={o.ajuste_dia_util ?? "antecipa"} title="Se cair em dia não útil" className="h-8 rounded border border-slate-200 bg-white px-1 text-xs">
+                      <option value="antecipa">Dia não útil: antecipa</option>
+                      <option value="prorroga">Dia não útil: prorroga</option>
+                      <option value="nenhum">Não ajustar</option>
+                    </select>
                     <button className="text-xs font-medium text-marca-600 hover:underline">Salvar</button>
                   </form>
-                  <p className="text-xs text-slate-500">{o.mes_seguinte ? "do mês seguinte" : "do próprio mês"}</p>
+                  <p className="text-xs text-slate-500">
+                    {o.mes_seguinte ? "do mês seguinte" : "do próprio mês"} · feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e Dia do Piauí já considerados
+                  </p>
                 </Celula>
                 <Celula>
                   <form action={salvarPalavrasDrive} className="flex items-center gap-1">

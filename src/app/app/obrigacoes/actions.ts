@@ -32,7 +32,9 @@ export async function alterarDia(formData: FormData) {
   const dia = Number(formData.get("dia_vencimento"));
   const meta = Number(formData.get("meta_dias") ?? 0);
   if (!id || !(dia >= 1 && dia <= 31) || !(meta >= 0 && meta <= 31)) return;
-  await supabase.from("obrigacoes").update({ dia_vencimento: dia, meta_dias: meta }).eq("id", id);
+  const ajuste = String(formData.get("ajuste_dia_util") ?? "antecipa");
+  const valido = ["antecipa", "prorroga", "nenhum"].includes(ajuste) ? ajuste : "antecipa";
+  await supabase.from("obrigacoes").update({ dia_vencimento: dia, meta_dias: meta, ajuste_dia_util: valido }).eq("id", id);
   revalidatePath("/app/obrigacoes");
 }
 

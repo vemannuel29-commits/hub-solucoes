@@ -79,6 +79,7 @@ export type Obrigacao = {
   regimes: Regime[];
   dia_vencimento: number;
   meta_dias: number;
+  ajuste_dia_util: "antecipa" | "prorroga" | "nenhum";
   mes_seguinte: boolean;
   ativo: boolean;
   palavras_drive: string[];
