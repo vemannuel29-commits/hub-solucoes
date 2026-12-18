@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRightLeft, Building2, ChevronDown, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { alterarEmail, alternarAtivo, definirSenha, vincularEmpresa } from "./actions";
+import { alterarEmail, alternarAtivo, definirSenha, salvarWhatsappEscritorio, vincularEmpresa } from "./actions";
 import { FormularioUsuario } from "./formulario";
 import { Botao, Cartao, Entrada, Etiqueta, Indicador, Selecao, Titulo, estiloBotaoLink, type CorEtiqueta } from "@/components/ui";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -33,6 +33,7 @@ export default async function Usuarios() {
     supabase.from("tarefas").select("responsavel_id").in("status", ["pendente", "em_andamento"]).limit(10000),
     criarClienteAdmin().auth.admin.listUsers({ perPage: 500 }),
   ]);
+  const { data: escritorio } = await supabase.from("escritorio").select("whatsapp").maybeSingle();
   const todos = (perfis ?? []) as Perfil[];
   const equipe = todos.filter((p) => p.papel !== "cliente");
   const portal = todos.filter((p) => p.papel === "cliente");
@@ -197,6 +198,18 @@ export default async function Usuarios() {
             </details>
           ))}
         </Cartao>
+
+        <div id="whatsapp" className="scroll-mt-6">
+          <Cartao titulo="WhatsApp do escritório" descricao="Número que recebe os arquivos e mensagens enviados pelo portal do cliente">
+            <form action={salvarWhatsappEscritorio} className="flex flex-wrap items-center gap-2">
+              <Entrada name="whatsapp" defaultValue={(escritorio as { whatsapp: string | null } | null)?.whatsapp ?? ""} placeholder="(86) 99999-9999" className="max-w-56" />
+              <Botao type="submit" variante="secundario">
+                Salvar
+              </Botao>
+              {!(escritorio as { whatsapp: string | null } | null)?.whatsapp && <Etiqueta cor="amarelo">Não cadastrado</Etiqueta>}
+            </form>
+          </Cartao>
+        </div>
 
         <div id="novo" className="scroll-mt-6">
           <Cartao titulo="Novo usuário" descricao="Colaborador, gestor ou cliente do portal. A senha pode ser definida depois.">

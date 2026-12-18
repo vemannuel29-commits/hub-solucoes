@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileText } from "lucide-react";
 import { excluirRecibo } from "./actions";
 import { EnvioEmLote } from "./envio-lote";
+import { RecebimentoCliente } from "@/components/recebimento-cliente";
 import { Aviso, Botao, Campo, Cartao, Celula, Entrada, Etiqueta, Selecao, Tabela, Titulo } from "@/components/ui";
 import { formatarCompetencia, formatarData, hojeIso } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
@@ -18,6 +19,10 @@ type Recibo = {
   enviado_por: string | null;
   criado_em: string;
   validacao: { resultado: string; motivos: string[]; conferido: string[] } | null;
+  recebido_em: string | null;
+  recebido_por: string | null;
+  ultimo_acesso_em: string | null;
+  acessos_cliente: number;
 };
 
 function mesAnterior(hoje: string) {
@@ -33,19 +38,21 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
 
   let consulta = supabase
     .from("documentos")
-    .select("id, cliente_id, obrigacao_id, nome, competencia, visivel_cliente, enviado_por, criado_em, validacao")
+    .select("id, cliente_id, obrigacao_id, nome, competencia, visivel_cliente, enviado_por, criado_em, validacao, recebido_em, recebido_por, ultimo_acesso_em, acessos_cliente")
     .eq("categoria", "recibo")
     .order("criado_em", { ascending: false })
     .limit(300);
   if (f.cliente) consulta = consulta.eq("cliente_id", f.cliente);
   if (f.obrigacao) consulta = consulta.eq("obrigacao_id", f.obrigacao);
   if (f.mes && /^\d{4}-\d{2}$/.test(f.mes)) consulta = consulta.eq("competencia", `${f.mes}-01`);
+  if (f.recebido === "nao") consulta = consulta.eq("visivel_cliente", true).is("recebido_em", null);
+  if (f.recebido === "sim") consulta = consulta.not("recebido_em", "is", null);
 
   const [{ data: recibos }, { data: clientes }, { data: obrigacoes }, { data: equipe }] = await Promise.all([
     consulta,
     supabase.from("clientes").select("id, razao_social, nome_fantasia, cnpj").eq("ativo", true).order("razao_social"),
     supabase.from("obrigacoes").select("id, nome, ativo, palavras_drive").order("nome"),
-    supabase.from("perfis").select("id, nome").neq("papel", "cliente"),
+    supabase.from("perfis").select("id, nome"),
   ]);
   const lista = (recibos ?? []) as Recibo[];
   const empresas = (clientes ?? []) as Pick<Cliente, "id" | "razao_social" | "nome_fantasia" | "cnpj">[];
@@ -78,7 +85,7 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
       <div>
         <div>
           <Cartao semEspaco>
-            <form className="grid grid-cols-2 items-end gap-3 border-b border-slate-100 p-4 md:grid-cols-4">
+            <form className="grid grid-cols-2 items-end gap-3 border-b border-slate-100 p-4 md:grid-cols-5">
               <Campo rotulo="Cliente">
                 <Selecao name="cliente" defaultValue={f.cliente ?? ""}>
                   <option value="">Todos</option>
@@ -102,11 +109,18 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
               <Campo rotulo="Competência">
                 <Entrada type="month" name="mes" defaultValue={f.mes ?? ""} />
               </Campo>
+              <Campo rotulo="Cliente recebeu">
+                <Selecao name="recebido" defaultValue={f.recebido ?? ""}>
+                  <option value="">Todos</option>
+                  <option value="sim">Recebidos</option>
+                  <option value="nao">Não abertos</option>
+                </Selecao>
+              </Campo>
               <Botao type="submit" variante="secundario">
                 Filtrar
               </Botao>
             </form>
-            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Arquivo", "Validação", "Enviado", "Portal", ""]} vazio={lista.length === 0}>
+            <Tabela cabecalho={["Cliente", "Obrigação", "Compet.", "Arquivo", "Validação", "Enviado", "Cliente recebeu", ""]} vazio={lista.length === 0}>
               {lista.map((r) => (
                 <tr key={r.id}>
                   <Celula>
@@ -137,7 +151,15 @@ export default async function Arquivos({ searchParams }: { searchParams: Promise
                     {formatarData(r.criado_em)}
                     {r.enviado_por && <span className="block">{nomePessoa.get(r.enviado_por)}</span>}
                   </Celula>
-                  <Celula>{r.visivel_cliente ? <Etiqueta cor="verde">Visível</Etiqueta> : <Etiqueta>Oculto</Etiqueta>}</Celula>
+                  <Celula>
+                    <RecebimentoCliente
+                      visivel={r.visivel_cliente}
+                      recebidoEm={r.recebido_em}
+                      ultimoAcesso={r.ultimo_acesso_em}
+                      acessos={r.acessos_cliente}
+                      quem={r.recebido_por ? nomePessoa.get(r.recebido_por) : null}
+                    />
+                  </Celula>
                   <Celula>
                     <form action={excluirRecibo}>
                       <input type="hidden" name="id" value={r.id} />

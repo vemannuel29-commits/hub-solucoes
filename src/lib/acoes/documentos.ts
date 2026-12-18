@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { exigirLogin } from "@/lib/sessao";
+import { exigirCliente, exigirLogin } from "@/lib/sessao";
 import { CATEGORIAS_DOCUMENTO } from "@/lib/tipos";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
@@ -64,4 +64,35 @@ export async function excluirDocumento(formData: FormData) {
     await supabase.storage.from("documentos").remove([data.caminho]);
     revalidatePath(`/app/clientes/${data.cliente_id}`);
   }
+}
+
+// Portal: o cliente anexa um ou mais arquivos. Ficam guardados no Hub e voltam os ids
+// para o portal montar a mensagem do WhatsApp com os links.
+export async function enviarArquivosPortal(formData: FormData): Promise<{ ids: string[]; erro?: string }> {
+  const { supabase } = await exigirCliente();
+  const clienteId = String(formData.get("cliente_id") ?? "");
+  const arquivos = formData.getAll("arquivo").filter((a): a is File => a instanceof File && a.size > 0);
+  if (!clienteId || arquivos.length === 0) return { ids: [], erro: "Escolha um arquivo." };
+  if (arquivos.some((a) => a.size > TAMANHO_MAXIMO)) return { ids: [], erro: "Cada arquivo pode ter até 10 MB." };
+  const ids: string[] = [];
+  for (const arquivo of arquivos) {
+    const nomeSeguro = arquivo.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-120);
+    const caminho = `${clienteId}/${randomUUID()}-${nomeSeguro}`;
+    const { error: erroUpload } = await supabase.storage
+      .from("documentos")
+      .upload(caminho, arquivo, { contentType: arquivo.type || "application/octet-stream" });
+    if (erroUpload) return { ids, erro: `Não foi possível enviar ${arquivo.name}.` };
+    const { data, error } = await supabase
+      .from("documentos")
+      .insert({ cliente_id: clienteId, nome: arquivo.name, caminho, categoria: "enviado_pelo_cliente", visivel_cliente: true })
+      .select("id")
+      .single();
+    if (error || !data) {
+      await supabase.storage.from("documentos").remove([caminho]);
+      return { ids, erro: `Não foi possível registrar ${arquivo.name}.` };
+    }
+    ids.push(data.id);
+  }
+  revalidatePath("/portal");
+  return { ids };
 }

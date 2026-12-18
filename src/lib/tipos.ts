@@ -111,6 +111,10 @@ export type Documento = {
   competencia: string | null;
   visivel_cliente: boolean;
   criado_em: string;
+  recebido_em?: string | null;
+  recebido_por?: string | null;
+  ultimo_acesso_em?: string | null;
+  acessos_cliente?: number;
 };
 
 export type Solicitacao = {

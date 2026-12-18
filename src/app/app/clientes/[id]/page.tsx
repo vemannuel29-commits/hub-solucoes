@@ -38,7 +38,7 @@ export default async function DetalheCliente({
       supabase.from("tarefas").select("*").eq("cliente_id", id).in("status", ["pendente", "em_andamento"]).order("vencimento").limit(50),
       supabase.from("documentos").select("*").eq("cliente_id", id).order("criado_em", { ascending: false }).limit(100),
       supabase.from("solicitacoes").select("*").eq("cliente_id", id).order("criado_em", { ascending: false }).limit(30),
-      supabase.from("cliente_usuarios").select("perfis(nome, email)").eq("cliente_id", id),
+      supabase.from("cliente_usuarios").select("usuario_id, perfis(nome, email)").eq("cliente_id", id),
     ]);
   const [{ data: obrigacoes }, { data: config }, { count: totTarefas }, { count: totDocs }, { count: totAtend }] = await Promise.all([
     supabase.from("obrigacoes").select("*").eq("ativo", true).order("departamento").order("nome"),
@@ -179,7 +179,13 @@ export default async function DetalheCliente({
 
       {aba === "documentos" && (
         <Cartao titulo="Documentos" descricao="Guias, certidões e arquivos do cliente" semEspaco>
-          <ListaDocumentos documentos={(documentos ?? []) as Documento[]} equipe />
+          <ListaDocumentos
+            documentos={(documentos ?? []) as Documento[]}
+            equipe
+            nomes={Object.fromEntries(
+              ((usuarios ?? []) as unknown as { usuario_id: string; perfis: { nome: string } | null }[]).map((u) => [u.usuario_id, u.perfis?.nome ?? ""]),
+            )}
+          />
           <div className="border-t border-slate-100 p-5">
             <EnvioDocumento clienteId={id} equipe />
           </div>

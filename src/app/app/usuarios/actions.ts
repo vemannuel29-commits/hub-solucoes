@@ -86,3 +86,12 @@ export async function alterarEmail(formData: FormData) {
   await admin.from("perfis").update({ email }).eq("id", id);
   revalidatePath("/app/usuarios");
 }
+
+// WhatsApp do escritório: usado pelo portal do cliente para enviar arquivos e mensagens
+export async function salvarWhatsappEscritorio(formData: FormData) {
+  const { supabase } = await exigirGestor();
+  const numero = String(formData.get("whatsapp") ?? "").replace(/\D/g, "");
+  await supabase.from("escritorio").update({ whatsapp: numero || null }).eq("id", true);
+  revalidatePath("/app/usuarios");
+  revalidatePath("/portal");
+}

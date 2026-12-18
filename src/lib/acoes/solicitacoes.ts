@@ -16,6 +16,15 @@ export async function abrirSolicitacao(_estado: string | null, formData: FormDat
   return "ok";
 }
 
+// Portal: a mensagem segue pelo WhatsApp do escritório e fica registrada como atendimento
+export async function registrarMensagemPortal(clienteId: string, mensagem: string) {
+  const { supabase } = await exigirCliente();
+  const texto = mensagem.trim();
+  if (!clienteId || !texto) return;
+  const assunto = texto.split("\n")[0].slice(0, 80);
+  await supabase.from("solicitacoes").insert({ cliente_id: clienteId, assunto, mensagem: `${texto}\n\n(enviada pelo portal via WhatsApp)` });
+}
+
 export async function responderSolicitacao(formData: FormData) {
   const { supabase, perfil } = await exigirEquipe();
   const id = String(formData.get("id") ?? "");

@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarCheck2, CheckCircle2, ChevronLeft, ChevronRight, Clock3, FileText, Receipt, Upload } from "lucide-react";
-import { NovaSolicitacao } from "./nova-solicitacao";
-import { EnvioDocumento } from "@/components/envio-documento";
-import { ListaSolicitacoes } from "@/components/lista-solicitacoes";
-import { Cartao, Etiqueta, Indicador, Selecao } from "@/components/ui";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, FileText, MessageCircle, Upload } from "lucide-react";
+import { EnviarArquivoWhatsApp, MensagemWhatsApp } from "./whatsapp-portal";
+import { Cartao, Etiqueta, Selecao } from "@/components/ui";
 import { formatarCnpj, formatarCompetencia, formatarData, hojeIso } from "@/lib/formato";
 import { exigirPortal } from "@/lib/sessao";
-import { nomeCategoria, type Cliente, type Documento, type Solicitacao } from "@/lib/tipos";
+import { linkWhatsApp } from "@/lib/whatsapp";
+import { nomeCategoria, type Cliente, type Documento } from "@/lib/tipos";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 type ObrigacaoPortal = { nome: string; competencia: string | null; vencimento: string; entregue: boolean; entregue_em: string | null; recibo_id: string | null };
@@ -68,19 +67,20 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const fimMes = new Date(`${deslocarMes(mes, 1)}-01T00:00:00Z`);
   fimMes.setUTCDate(0);
 
-  const [{ data: documentos }, { data: solicitacoes }, { data: obrig }] = await Promise.all([
+  const [{ data: documentos }, { data: escritorio }, { data: obrig }] = await Promise.all([
     supabase.from("documentos").select("*").eq("cliente_id", cliente.id).eq("visivel_cliente", true).order("criado_em", { ascending: false }).limit(150),
-    supabase.from("solicitacoes").select("*").eq("cliente_id", cliente.id).order("criado_em", { ascending: false }).limit(30),
+    supabase.from("escritorio").select("whatsapp").maybeSingle(),
     supabase.rpc("portal_obrigacoes", { p_cliente: cliente.id, p_de: `${mes}-01`, p_ate: fimMes.toISOString().slice(0, 10) }),
   ]);
   const docs = (documentos ?? []) as Documento[];
   const obrigacoes = (obrig ?? []) as ObrigacaoPortal[];
-  const entregues = obrigacoes.filter((o) => o.entregue).length;
   const guias = docs.filter((d) => d.categoria === "guia").slice(0, 12);
   const recibos = docs.filter((d) => d.categoria === "recibo").slice(0, 12);
   const enviados = docs.filter((d) => d.categoria === "enviado_pelo_cliente");
   const outros = docs.filter((d) => !["guia", "recibo", "enviado_pelo_cliente"].includes(d.categoria));
-  const abertas = ((solicitacoes ?? []) as Solicitacao[]).filter((s) => s.status === "aberta").length;
+  const whatsapp = (escritorio as { whatsapp: string | null } | null)?.whatsapp ?? null;
+  const contato = linkWhatsApp(whatsapp, `Olá! Aqui é da ${cliente.razao_social} (CNPJ ${formatarCnpj(cliente.cnpj)}).`);
+  const props = { clienteId: cliente.id, empresa: cliente.razao_social, cnpj: formatarCnpj(cliente.cnpj), whatsapp, previa };
 
   const qs = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -103,6 +103,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
               {cliente.municipio ? ` · ${cliente.municipio}/${cliente.uf}` : ""}
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {contato && (
+            <a href={previa ? undefined : contato} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-500 px-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600">
+              <MessageCircle className="h-4 w-4" /> Falar com o escritório
+            </a>
+          )}
           {!previa && lista.length > 1 && (
             <form className="flex items-center gap-2">
               <Selecao name="empresa" defaultValue={cliente.id} className="h-9 border-white/20 bg-white/10 text-white">
@@ -115,17 +121,17 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
               <button className="rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">Trocar</button>
             </form>
           )}
+          </div>
         </div>
       </section>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Indicador rotulo={`Obrigações de ${MESES[m - 1].toLowerCase()}`} valor={`${entregues}/${obrigacoes.length}`} icone={CalendarCheck2} tom="verde" detalhe="entregues pelo escritório" />
-        <Indicador rotulo="Guias disponíveis" valor={guias.length} icone={Receipt} tom="ambar" detalhe="Para pagamento (veja abaixo)" />
-        <Indicador rotulo="Solicitações em aberto" valor={abertas} icone={Clock3} detalhe="Aguardando resposta do escritório" />
-      </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
+          <Cartao titulo="Guias para pagamento" descricao="DAS, DARF, FGTS e outras guias enviadas pelo escritório" semEspaco>
+            <ListaArquivos docs={guias} vazio="Nenhuma guia disponível no momento." />
+          </Cartao>
+
           <Cartao
             titulo="Obrigações do mês"
             descricao="Declarações e guias que o escritório cuida para a sua empresa"
@@ -175,10 +181,6 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             )}
           </Cartao>
 
-          <Cartao titulo="Guias para pagamento" descricao="DAS, DARF, FGTS e outras guias enviadas pelo escritório" semEspaco>
-            <ListaArquivos docs={guias} vazio="Nenhuma guia disponível no momento." />
-          </Cartao>
-
           <Cartao titulo="Recibos de entrega" descricao="Comprovantes das declarações transmitidas" semEspaco>
             <ListaArquivos docs={recibos} vazio="Os recibos aparecem aqui assim que o escritório entrega cada declaração." />
           </Cartao>
@@ -191,23 +193,16 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
         </div>
 
         <div className="flex flex-col gap-6">
-          <Cartao titulo="Enviar documento ao escritório" descricao="Notas, extratos, comprovantes e outros arquivos">
-            <fieldset disabled={previa} className="disabled:opacity-60">
-              <EnvioDocumento clienteId={cliente.id} equipe={false} />
-            </fieldset>
+          <Cartao titulo="Enviar arquivo ao escritório" descricao="Anexe e envie direto para o nosso WhatsApp">
+            <EnviarArquivoWhatsApp {...props} />
             {enviados.length > 0 && (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-                <Upload className="h-3.5 w-3.5" /> Você já enviou {enviados.length} arquivo(s).
+                <Upload className="h-3.5 w-3.5" /> {enviados.length} arquivo(s) já enviados por aqui.
               </p>
             )}
           </Cartao>
-          <Cartao titulo="Falar com o escritório" descricao="Sua mensagem vira um atendimento com número de protocolo">
-            <fieldset disabled={previa} className="disabled:opacity-60">
-              <NovaSolicitacao clienteId={cliente.id} />
-            </fieldset>
-          </Cartao>
-          <Cartao titulo="Minhas solicitações">
-            <ListaSolicitacoes solicitacoes={(solicitacoes ?? []) as Solicitacao[]} equipe={false} />
+          <Cartao titulo="Falar com o escritório" descricao="Sua mensagem abre direto no WhatsApp do escritório">
+            <MensagemWhatsApp {...props} />
           </Cartao>
         </div>
       </div>

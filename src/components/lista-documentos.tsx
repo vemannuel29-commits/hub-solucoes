@@ -1,11 +1,12 @@
 import { alternarVisibilidade, excluirDocumento } from "@/lib/acoes/documentos";
+import { RecebimentoCliente } from "@/components/recebimento-cliente";
 import { Celula, Etiqueta, Tabela } from "@/components/ui";
 import { formatarCompetencia, formatarData } from "@/lib/formato";
 import { nomeCategoria, type Documento } from "@/lib/tipos";
 
-export function ListaDocumentos({ documentos, equipe }: { documentos: Documento[]; equipe: boolean }) {
+export function ListaDocumentos({ documentos, equipe, nomes = {} }: { documentos: Documento[]; equipe: boolean; nomes?: Record<string, string> }) {
   return (
-    <Tabela cabecalho={equipe ? ["Documento", "Categoria", "Compet.", "Enviado em", "Portal", ""] : ["Documento", "Categoria", "Compet.", "Enviado em"]} vazio={documentos.length === 0}>
+    <Tabela cabecalho={equipe ? ["Documento", "Categoria", "Compet.", "Enviado em", "Portal", "Cliente recebeu", ""] : ["Documento", "Categoria", "Compet.", "Enviado em"]} vazio={documentos.length === 0}>
       {documentos.map((d) => (
         <tr key={d.id}>
           <Celula>
@@ -26,6 +27,19 @@ export function ListaDocumentos({ documentos, equipe }: { documentos: Documento[
                     {d.visivel_cliente ? <Etiqueta cor="verde">Visível</Etiqueta> : <Etiqueta>Oculto</Etiqueta>}
                   </button>
                 </form>
+              </Celula>
+              <Celula>
+                {d.categoria === "enviado_pelo_cliente" ? (
+                  <span className="text-xs text-slate-400">Enviado pelo cliente</span>
+                ) : (
+                  <RecebimentoCliente
+                    visivel={d.visivel_cliente}
+                    recebidoEm={d.recebido_em}
+                    ultimoAcesso={d.ultimo_acesso_em}
+                    acessos={d.acessos_cliente}
+                    quem={d.recebido_por ? nomes[d.recebido_por] : null}
+                  />
+                )}
               </Celula>
               <Celula>
                 <form action={excluirDocumento}>
