@@ -71,3 +71,18 @@ export async function definirSenha(formData: FormData) {
   await criarClienteAdmin().auth.admin.updateUserById(id, { password: senha });
   revalidatePath("/app/usuarios");
 }
+
+export async function alterarEmail(formData: FormData) {
+  const { perfil } = await exigirGestor();
+  const id = String(formData.get("id") ?? "");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!id || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+  const admin = criarClienteAdmin();
+  const { data: alvo } = await admin.from("perfis").select("papel").eq("id", id).single();
+  // E-mail de sócio/gestor só o sócio altera
+  if (!alvo || ((alvo.papel === "socio" || alvo.papel === "gestor") && perfil.papel !== "socio")) return;
+  const { error } = await admin.auth.admin.updateUserById(id, { email, email_confirm: true });
+  if (error) return;
+  await admin.from("perfis").update({ email }).eq("id", id);
+  revalidatePath("/app/usuarios");
+}

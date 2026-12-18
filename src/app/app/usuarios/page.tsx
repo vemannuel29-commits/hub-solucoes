@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { alternarAtivo, definirSenha, vincularEmpresa } from "./actions";
+import { alterarEmail, alternarAtivo, definirSenha, vincularEmpresa } from "./actions";
 import { FormularioUsuario } from "./formulario";
 import { Cartao, Celula, Etiqueta, Selecao, Tabela, Titulo, estiloBotaoLink } from "@/components/ui";
 import { exigirGestor } from "@/lib/sessao";
@@ -37,7 +37,19 @@ export default async function Usuarios() {
             {((perfis ?? []) as Perfil[]).map((p) => (
               <tr key={p.id}>
                 <Celula>{p.nome}</Celula>
-                <Celula>{p.email}</Celula>
+                <Celula>
+                  <p>{p.email}</p>
+                  {(p.papel === "colaborador" || p.papel === "cliente" || perfil.papel === "socio") && (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer text-xs font-medium text-marca-600">Alterar e-mail</summary>
+                      <form action={alterarEmail} className="mt-1 flex items-center gap-1">
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="email" name="email" required defaultValue={p.email} className="h-7 w-52 rounded border border-slate-200 px-2 text-xs" />
+                        <button className="text-xs font-medium text-marca-600 hover:underline">Salvar</button>
+                      </form>
+                    </details>
+                  )}
+                </Celula>
                 <Celula>{NOME_PAPEL[p.papel]}</Celula>
                 <Celula>
                   {p.papel === "cliente" && (
