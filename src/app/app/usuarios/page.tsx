@@ -115,7 +115,7 @@ export default async function Usuarios() {
 
       <div className="flex flex-col gap-6">
         <Cartao titulo="Equipe do escritório" descricao="Clique na pessoa para alterar e-mail, definir senha ou bloquear" semEspaco>
-          <div className="hidden grid-cols-[minmax(0,2.4fr)_8rem_6rem_7rem_7rem_1.5rem] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_7.5rem_4.5rem_6.5rem_6rem_1rem] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 lg:grid">
             <span>Pessoa</span>
             <span>Perfil</span>
             <span className="text-right">Clientes</span>
@@ -125,7 +125,7 @@ export default async function Usuarios() {
           </div>
           {equipe.map((p) => (
             <details key={p.id} className="group border-b border-slate-100 last:border-b-0">
-              <summary className="grid cursor-pointer list-none grid-cols-1 items-center gap-2 px-5 py-3.5 transition hover:bg-slate-50 md:grid-cols-[minmax(0,2.4fr)_8rem_6rem_7rem_7rem_1.5rem] md:gap-4 [&::-webkit-details-marker]:hidden">
+              <summary className="grid cursor-pointer list-none grid-cols-1 items-center gap-2 px-5 py-3.5 transition hover:bg-slate-50 lg:grid-cols-[minmax(0,1fr)_7.5rem_4.5rem_6.5rem_6rem_1rem] lg:gap-4 [&::-webkit-details-marker]:hidden">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${p.ativo ? "bg-marca-50 text-marca-700" : "bg-slate-100 text-slate-400"}`}>
                     {iniciais(p.nome)}
@@ -143,10 +143,10 @@ export default async function Usuarios() {
                 <div>
                   <Etiqueta cor={COR_PAPEL[p.papel]}>{NOME_PAPEL[p.papel]}</Etiqueta>
                 </div>
-                <p className="text-sm tabular-nums text-slate-700 md:text-right">{nClientes.get(p.id) ?? 0}</p>
-                <p className="text-sm tabular-nums text-slate-700 md:text-right">{nAbertas.get(p.id) ?? 0}</p>
+                <p className="text-sm tabular-nums text-slate-700 lg:text-right">{nClientes.get(p.id) ?? 0}</p>
+                <p className="text-sm tabular-nums text-slate-700 lg:text-right">{nAbertas.get(p.id) ?? 0}</p>
                 <div>{p.ativo ? <Etiqueta cor="verde">Ativo</Etiqueta> : <Etiqueta>Bloqueado</Etiqueta>}</div>
-                <ChevronDown className="hidden h-4 w-4 text-slate-400 transition group-open:rotate-180 md:block" />
+                <ChevronDown className="hidden h-4 w-4 text-slate-400 transition group-open:rotate-180 lg:block" />
               </summary>
               {acoes(p)}
             </details>
